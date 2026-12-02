@@ -338,6 +338,16 @@
 "soloist.reinstall" = "Retélécharger";
 "soloist.validity" = "Validité";
 "soloist.validity_value %@ %@" = "encore %1$@, jusqu’au %2$@";
+"soloist.quality" = "Qualité de streaming";
+"soloist.quality.automatic" = "Automatique";
+"soloist.quality.low" = "Faible (24 kbit/s)";
+"soloist.quality.normal" = "Normale (96 kbit/s)";
+"soloist.quality.high" = "Élevée (160 kbit/s)";
+"soloist.quality.very_high" = "Très élevée (320 kbit/s)";
+"soloist.quality.lossless" = "Sans perte (FLAC)";
+"soloist.quality.next_song" = "Spotify l’enregistre pour Soloist, comme la qualité audio de l’app Spotify. Elle s’applique à partir du titre suivant.";
+"soloist.quality.failed" = "Spotify n’a pas pris en compte la modification.";
+"soloist.quality.unreadable" = "Impossible de demander la qualité à Spotify. Rouvrez les Réglages pour réessayer.";
 "speakers.set_up_soloist" = "Configurer Soloist pour lire sur ce Mac";
 "soloist.error.download %lld" = "Le serveur de téléchargement de Spotify a répondu %lld.";
 "soloist.error.unpack" = "Soloist n'a pas pu être décompressé ni lancé.";

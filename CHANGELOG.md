@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Settings → Playback chooses the quality Soloist streams at, up to lossless.** Soloist has no option for it: Spotify keeps the quality for each Connect device in its playback-settings service, where the phone's Settings → Media quality writes it too, and Soloist plays at it from the next song. Spotifly reads it from there when the section opens (`GetDeviceSettings`) and writes a change back (`WriteDeviceValue`, field `AUDIO_QUALITY`), in protobuf on spclient; the schema is taken from the descriptors embedded in Soloist (`PlaybackSettings`). Left unset, Soloist streamed Ogg Vorbis at 160 kbit/s; set to Lossless, FLAC. The phone's own page keeps showing the value it wrote last, not one Spotifly wrote.
+
 ### Fixed
 - **Space plays and pauses again while a segmented picker is on screen.** Home's time range, the artist page's discography and the search scope took the keyboard focus, and a focused picker takes Space for itself, so Play/Pause never got it. They are no longer focusable (`.focusable(false)`); a click still switches them.
 
