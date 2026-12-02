@@ -289,6 +289,31 @@ nonisolated struct SpclientAPI: Sendable {
         )
     }
 
+    // MARK: - Playback settings
+
+    /// The quality Spotify has stored for a Connect device (`PlaybackSettings`). A POST, but a
+    /// read, so asked again after a failure that may pass.
+    func audioQuality(deviceId: String) async throws -> AudioQuality? {
+        let response = try await send(
+            method: "POST",
+            path: PlaybackSettings.path + "GetDeviceSettings",
+            encoded: PlaybackSettings.readRequest(deviceId: deviceId),
+            format: "application/x-protobuf",
+            reading: true,
+        )
+        return PlaybackSettings.quality(in: response)
+    }
+
+    /// Stores the quality a Connect device streams at; it plays at it from the next song.
+    func setAudioQuality(_ quality: AudioQuality, deviceId: String) async throws {
+        try await send(
+            method: "POST",
+            path: PlaybackSettings.path + "WriteDeviceValue",
+            encoded: PlaybackSettings.writeRequest(quality, deviceId: deviceId),
+            format: "application/x-protobuf",
+        )
+    }
+
     // MARK: - Context resolve
 
     /// The tracks queueing `uri` means: the track itself, or the tracks of the album or playlist
@@ -448,6 +473,7 @@ nonisolated struct SpclientAPI: Sendable {
         upload.httpMethod = "POST"
         upload.httpBody = jpeg
         upload.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        upload.setValue("application/json", forHTTPHeaderField: "Accept")
         let uploaded = try await decode(ImageUploadReply.self, from: send(upload))
 
         let registered = try await send(method: "POST", path: "playlist/v2/playlist/\(id)/register-image", body: uploaded)
@@ -526,31 +552,36 @@ nonisolated struct SpclientAPI: Sendable {
         try await send(method: method, path: path, encoded: JSONEncoder().encode(body))
     }
 
-    /// The bodyless form. `connect-state`'s transfer takes no payload in the
-    /// common case, and an empty JSON object is not the same request.
+    /// A request to spclient with a ready body, or none: `connect-state`'s transfer takes no
+    /// payload in the common case, and an empty JSON object is not the same request. `format`
+    /// is what the body is in and what the answer is asked in: JSON, or protobuf for
+    /// playback-settings. `reading` marks a POST that only reads, which may be asked again.
     @discardableResult
     private func send(
         method: String,
         path: String,
         encoded: Data?,
+        format: String = "application/json",
+        reading: Bool = false,
     ) async throws -> Data {
         var request = URLRequest(url: Self.baseURL.appending(path: path))
         request.httpMethod = method
         request.httpBody = encoded
+        request.setValue(format, forHTTPHeaderField: "Accept")
         if encoded != nil {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(format, forHTTPHeaderField: "Content-Type")
         }
-        return try await send(request)
+        return try await send(request, reading: reading)
     }
 
-    /// Any write, to any of the client's hosts: an image upload goes to its own.
-    private func send(_ request: URLRequest) async throws -> Data {
-        var request = request
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+    /// Any request but a plain GET, to any of the client's hosts: an image upload goes to its
+    /// own. The caller sets its headers. A write is sent once (after a refused client token,
+    /// twice); a read is asked again after a failure that may pass, too.
+    private func send(_ request: URLRequest, reading: Bool = false) async throws -> Data {
         let method = request.httpMethod ?? "GET", path = request.url?.path ?? ""
         debugLog("SpclientAPI", "[\(method)] \(request.url?.absoluteString ?? "")")
 
-        let sent = try await credentials.send(request)
+        let sent = try await reading ? credentials.read(request) : credentials.send(request)
 
         guard (200 ..< 300).contains(sent.status) else {
             debugLog(

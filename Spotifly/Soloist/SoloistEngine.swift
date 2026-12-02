@@ -46,6 +46,11 @@ final class SoloistEngine {
     private(set) var isReinstalling = false
     private(set) var reinstallError: String?
 
+    /// The quality Spotify streams to Soloist at, once read, and why the last change failed.
+    /// Spotify stores it for the device (`PlaybackSettings`), so the phone can change it too.
+    private(set) var audioQuality: AudioQuality?
+    private(set) var audioQualityError: String?
+
     /// The name the account's device lists show for this Mac.
     static let deviceName = "Spotifly"
 
@@ -246,6 +251,8 @@ final class SoloistEngine {
             try? FileManager.default.removeItem(at: directory)
         }
         deviceId = nil
+        audioQuality = nil
+        audioQualityError = nil
         restartsInARow = 0
         status = .off
     }
@@ -268,6 +275,45 @@ final class SoloistEngine {
         } catch {
             debugLog("Soloist", "Download again failed: \(error)")
             reinstallError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Streaming quality
+
+    /// Reads the quality Spotify has stored for Soloist. An answer that arrives after the user
+    /// changed it is dropped: the change is newer.
+    func loadAudioQuality() async {
+        guard let deviceId else { return }
+        let before = audioQuality
+        do {
+            let stored = try await SpclientAPI().audioQuality(deviceId: deviceId)
+            if audioQuality == before {
+                audioQuality = stored
+                audioQualityError = nil
+            }
+        } catch {
+            debugLog("Soloist", "Reading the streaming quality failed: \(error)")
+            if audioQuality == nil {
+                audioQualityError = String(localized: "soloist.quality.unreadable")
+            }
+        }
+    }
+
+    /// Stores a new quality for Soloist. The picker shows it at once, and the one before again
+    /// if Spotify does not take it.
+    func setAudioQuality(_ quality: AudioQuality) async {
+        guard let deviceId else { return }
+        let previous = audioQuality
+        audioQuality = quality
+        audioQualityError = nil
+        do {
+            try await SpclientAPI().setAudioQuality(quality, deviceId: deviceId)
+        } catch {
+            debugLog("Soloist", "Setting the streaming quality failed: \(error)")
+            if audioQuality == quality {
+                audioQuality = previous
+            }
+            audioQualityError = String(localized: "soloist.quality.failed")
         }
     }
 

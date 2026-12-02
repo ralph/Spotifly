@@ -211,6 +211,19 @@ extension Data {
     nonisolated var hexString: String {
         map { String(format: "%02x", $0) }.joined()
     }
+
+    /// Bytes from hex, for a recorded binary response; nil if the text is not hex pairs.
+    nonisolated init?(hex: String) {
+        let digits = Array(hex.utf8)
+        guard digits.count.isMultiple(of: 2) else { return nil }
+        var bytes: [UInt8] = []
+        for index in stride(from: 0, to: digits.count, by: 2) {
+            guard let byte = UInt8(String(decoding: digits[index ..< index + 2], as: UTF8.self), radix: 16)
+            else { return nil }
+            bytes.append(byte)
+        }
+        self.init(bytes)
+    }
 }
 
 // MARK: - Fixtures

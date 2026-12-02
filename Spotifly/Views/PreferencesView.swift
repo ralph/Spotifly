@@ -151,6 +151,10 @@ private struct SoloistSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if let deviceId = engine.readyDeviceId {
+                QualityPicker()
+                    .task(id: deviceId) { await engine.loadAudioQuality() }
+            }
         } header: {
             Text(verbatim: "Spotify Soloist")
         } footer: {
@@ -193,6 +197,41 @@ private struct SoloistSection: View {
         case .ready where PlayerModel.shared.isPlayingHere: String(localized: "soloist.status.playing")
         case .ready: String(localized: "soloist.status.ready")
         case let .failed(message): message
+        }
+    }
+}
+
+/// The quality Spotify streams to Soloist at. Spotify stores it for the device, as the phone's
+/// Settings → Media quality does, and Soloist takes it from the next song on. Empty until read.
+private struct QualityPicker: View {
+    private let engine = SoloistEngine.shared
+
+    var body: some View {
+        Picker("soloist.quality", selection: Binding(
+            get: { engine.audioQuality },
+            set: { quality in
+                guard let quality else { return }
+                Task { await engine.setAudioQuality(quality) }
+            },
+        )) {
+            ForEach(AudioQuality.allCases, id: \.self) { quality in
+                Text(Self.title(quality)).tag(Optional(quality))
+            }
+        }
+        .disabled(engine.audioQuality == nil)
+        Text(verbatim: engine.audioQualityError ?? String(localized: "soloist.quality.next_song"))
+            .font(.caption)
+            .foregroundStyle(engine.audioQualityError == nil ? .secondary : Color.red)
+    }
+
+    private static func title(_ quality: AudioQuality) -> LocalizedStringKey {
+        switch quality {
+        case .automatic: "soloist.quality.automatic"
+        case .low: "soloist.quality.low"
+        case .normal: "soloist.quality.normal"
+        case .high: "soloist.quality.high"
+        case .veryHigh: "soloist.quality.very_high"
+        case .lossless: "soloist.quality.lossless"
         }
     }
 }
