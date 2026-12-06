@@ -168,7 +168,7 @@ struct TrackRow: View {
     }
 
     /// Plays the row's track. One Spotify will not play starts nothing: played, it would only
-    /// fail with the same message, and search's double-click starts radio, which is refused too.
+    /// fail with the same message.
     private func play() {
         if let message = track.unplayableMessage {
             playbackViewModel.errorMessage = message

@@ -81,7 +81,7 @@ struct SearchResultsView: View {
                             currentlyPlayingURI: playbackViewModel.currentTrackUri,
                             currentSection: .searchResults,
                             onDoubleTap: {
-                                await playbackViewModel.playRadio(trackUri: track.uri)
+                                await playbackViewModel.play(uri: track.uri)
                             },
                         )
                         .padding(.horizontal, 12)
