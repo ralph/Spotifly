@@ -464,13 +464,12 @@ final class PlaybackViewModel {
     /// Starts song radio: the track's station, a context like any other, played wherever `play`
     /// plays. Spotify's Soloist took it over connect-state on 2026-11-19.
     func playRadio(trackUri: String) async {
-        // A track Spotify will not play starts nothing, radio included, wherever it is
-        // clicked: a search card, a row or its menu.
-        if let message = SpotifyURI.trackId(from: trackUri).flatMap({ store?.tracks[$0] })?.unplayableMessage {
+        guard let trackId = SpotifyURI.trackId(from: trackUri) else { return }
+        // A track Spotify will not play starts no radio either.
+        if let message = store?.tracks[trackId]?.unplayableMessage {
             errorMessage = message
             return
         }
-        guard let trackId = SpotifyURI.trackId(from: trackUri) else { return }
         await play(uri: "spotify:station:track:\(trackId)")
     }
 

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Space plays and pauses again while a segmented picker is on screen.** Home's time range, the artist page's discography and the search scope took the keyboard focus, and a focused picker takes Space for itself, so Play/Pause never got it. They are no longer focusable (`.focusable(false)`); a click still switches them.
+- **A double-click on a song in search results plays that song.** It started the song's radio instead, and since Soloist the station does not start with the song it is made from, so searching for "Dancing in the Dark" and double-clicking a live version played a different recording. The row now plays the track itself, as Spotify's own apps do, and Soloist's autoplay goes on after it as the account's Autoplay setting says. The track menu's Start Song Radio still starts the station.
 
 ## [2.0.0] - 2026-11-21
 
