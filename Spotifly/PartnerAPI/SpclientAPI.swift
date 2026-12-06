@@ -314,6 +314,30 @@ nonisolated struct SpclientAPI: Sendable {
         )
     }
 
+    // MARK: - Song radio
+
+    /// The playlist Spotify makes as a track's radio ("The Letter Radio"), asked for as the web
+    /// player's "Go to song radio" asks (measured 2026-12-06). It starts with the track itself;
+    /// the `spotify:station:track:` context does not, on Soloist.
+    func radioPlaylist(seedTrackUri: String) async throws -> String {
+        var request = URLRequest(url: Self.baseURL
+            .appending(path: "inspiredby-mix/v2/seed_to_playlist/\(seedTrackUri)")
+            .appending(queryItems: [URLQueryItem(name: "response-format", value: "json")]))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let reply = try await decode(SeedPlaylistReply.self, from: send(request, reading: true))
+        guard let uri = reply.mediaItems.first?.uri else { throw SpclientError.malformedResponse }
+        return uri
+    }
+
+    /// `{"total": 1,"mediaItems": [{"uri": "spotify:playlist:…"}]}`.
+    private struct SeedPlaylistReply: Decodable {
+        struct Item: Decodable {
+            let uri: String
+        }
+
+        let mediaItems: [Item]
+    }
+
     // MARK: - Context resolve
 
     /// The tracks queueing `uri` means: the track itself, or the tracks of the album or playlist

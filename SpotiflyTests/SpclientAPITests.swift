@@ -185,6 +185,29 @@ struct SpclientAPITests {
         #expect(once.query == "market=from_token")
     }
 
+    // MARK: - Song radio
+
+    @Test func `song radio is the playlist Spotify names for the seed track`() async throws {
+        // The web player's answer for "The Letter", 2026-12-06; the playlist starts with it.
+        let recorder = RequestRecorder(body: Data(#"{"total": 1,"mediaItems": [{"uri": "spotify:playlist:37i9dQZF1E8M4aSq0ejlA0"}]}"#.utf8))
+
+        let playlist = try await api(recorder).radioPlaylist(seedTrackUri: "spotify:track:7FcObTmCbQYyC8qzlTL2SE")
+
+        #expect(playlist == "spotify:playlist:37i9dQZF1E8M4aSq0ejlA0")
+        let get = try #require(recorder.requests.last)
+        #expect(get.httpMethod == "GET")
+        #expect(get.url?.absoluteString
+            == "https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/spotify:track:7FcObTmCbQYyC8qzlTL2SE?response-format=json")
+    }
+
+    @Test func `an answer naming no playlist fails`() async throws {
+        let recorder = RequestRecorder(body: Data(#"{"total": 0,"mediaItems": []}"#.utf8))
+
+        await #expect(throws: SpclientError.self) {
+            _ = try await api(recorder).radioPlaylist(seedTrackUri: "spotify:track:7FcObTmCbQYyC8qzlTL2SE")
+        }
+    }
+
     // MARK: - Batches
 
     /// `metadata/4` addresses one track per request, so a batch is many requests — and the
