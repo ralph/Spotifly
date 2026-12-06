@@ -461,8 +461,9 @@ final class PlaybackViewModel {
         await start(.play(trackUris: trackUris))
     }
 
-    /// Starts song radio: the track's station, a context like any other, played wherever `play`
-    /// plays. Spotify's Soloist took it over connect-state on 2026-11-19.
+    /// Starts song radio: the track's radio playlist, played wherever `play` plays, as Spotify's
+    /// web player does. Its first song is the track; the `spotify:station:track:` context
+    /// played before started on Soloist with another one (2026-12-06).
     func playRadio(trackUri: String) async {
         guard let trackId = SpotifyURI.trackId(from: trackUri) else { return }
         // A track Spotify will not play starts no radio either.
@@ -470,7 +471,11 @@ final class PlaybackViewModel {
             errorMessage = message
             return
         }
-        await play(uri: "spotify:station:track:\(trackId)")
+        do {
+            try await play(uri: SpclientAPI().radioPlaylist(seedTrackUri: "spotify:track:\(trackId)"))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     /// Starts content on the device `playbackDevice` names, once the session is up. The
