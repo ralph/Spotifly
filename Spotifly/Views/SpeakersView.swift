@@ -52,6 +52,10 @@ struct SpeakersView: View {
                 Text("speakers.spotify_connect_hint")
             }
 
+            if soloistIsSetUp {
+                OutputSection()
+            }
+
             ConnectionSection {
                 // Reconnecting re-registers our device, which changes the cluster
                 // and pushes a fresh device list back on its own.
@@ -60,6 +64,42 @@ struct SpeakersView: View {
         }
         .formStyle(.grouped)
         .playerBarClearance()
+    }
+}
+
+/// Where Soloist plays on this Mac: the system output, or a device of its own while the rest
+/// of the Mac stays on the system output. A choice restarts Soloist (`chooseOutput`).
+private struct OutputSection: View {
+    private let engine = SoloistEngine.shared
+    private let outputs = AudioOutputs.shared
+
+    var body: some View {
+        Section {
+            Picker(
+                "speakers.output",
+                selection: Binding(
+                    get: { engine.outputDevice },
+                    set: { uid in Task { await engine.chooseOutput(uid) } },
+                ),
+            ) {
+                Group {
+                    if let system = outputs.systemOutputName {
+                        Text("speakers.output.system \(system)")
+                    } else {
+                        Text("speakers.output.system_unnamed")
+                    }
+                }
+                .tag(String?.none)
+                Divider()
+                ForEach(outputs.devices) { device in
+                    Text(verbatim: device.name).tag(String?.some(device.uid))
+                }
+            }
+        } header: {
+            Text("speakers.output_on_this_mac")
+        } footer: {
+            Text("speakers.output_hint")
+        }
     }
 }
 
