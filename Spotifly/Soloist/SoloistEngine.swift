@@ -14,7 +14,8 @@ import Foundation
 /// Soloist is a Spotify Connect receiver that plays with Spotify's own engine and needs no audio
 /// keys. Spotifly starts it, and controls it like any other Connect device: plays and commands
 /// go over connect-state, and what it plays, and whether it is active, comes back in the
-/// cluster. Its loopback WebSocket only says what the cluster cannot: whether it is paired.
+/// cluster. Its loopback WebSocket says what the cluster cannot, whether it is paired, and
+/// takes the one command Connect cannot send in time: play after a restart (`chooseOutput`).
 /// Spotifly's own Connect device registers hidden (`SpotifyPlayer.initialize`), so the account
 /// sees one device for this Mac, named `deviceName`.
 ///
@@ -67,10 +68,19 @@ final class SoloistEngine {
         status == .ready ? deviceId : nil
     }
 
+    /// The CoreAudio UID of the device Soloist plays on, or nil for the system output, which
+    /// Soloist follows by itself. `plans/done/choose-the-output-device.md` has the probes.
+    private(set) var outputDevice = UserDefaults.standard.string(forKey: outputDeviceKey)
+
+    nonisolated static let outputDeviceKey = "soloistOutputDevice"
+
     private var process: Process?
     private var socket: URLSessionWebSocketTask?
     private var isStarting = false
     private var restartsInARow = 0
+    /// Set by a restart onto another device while Soloist played, until it is logged in again.
+    private var playsOnWhenReady = false
+    private var watchesOutputs = false
 
     private init() {}
 
@@ -132,6 +142,10 @@ final class SoloistEngine {
             }
             status = .starting
             await stopLeftoverChild()
+            watchOutputs()
+            if Self.isGone(outputDevice, from: AudioOutputs.shared.devices) {
+                forgetOutputDevice()
+            }
             try launch(executable, key: key)
             try await connectSocket()
         } catch {
@@ -172,7 +186,7 @@ final class SoloistEngine {
             "-C", Self.root.appending(path: "cache").path,
             "-z", "512",
             "-w", "127.0.0.1:0",
-        ]
+        ] + Self.outputArguments(outputDevice)
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
@@ -231,6 +245,7 @@ final class SoloistEngine {
     func stop() async {
         socket?.cancel()
         socket = nil
+        playsOnWhenReady = false
         guard let process else { return }
         self.process = nil
         process.terminate()
@@ -375,6 +390,74 @@ final class SoloistEngine {
         if loggedIn {
             restartsInARow = 0
         }
+        if loggedIn, playsOnWhenReady {
+            playsOnWhenReady = false
+            playOn()
+        }
+    }
+
+    /// Plays what Soloist restored, as `soloist ctl play` does. A restarted Soloist keeps the
+    /// track and the position but is no longer the active device, and Spotify does not list
+    /// the new process for a second or two, so a transfer fails; this local command does not
+    /// (probe 4 of `plans/done/choose-the-output-device.md`).
+    private func playOn() {
+        guard let socket else { return }
+        Task {
+            do {
+                try await socket.send(.string(#"{"type":"command","command":"play"}"#))
+            } catch {
+                debugLog("Soloist", "Playing on after the restart failed: \(error)")
+            }
+        }
+    }
+
+    // MARK: - Output device
+
+    /// Plays on another device, or on the system output for nil. Soloist reads it only as it
+    /// starts, so a running Soloist starts again at once, and plays on if it was playing.
+    func chooseOutput(_ uid: String?) async {
+        guard uid != outputDevice else { return }
+        outputDevice = uid
+        UserDefaults.standard.set(uid, forKey: Self.outputDeviceKey)
+        debugLog("Soloist", "Output: \(uid ?? "system output")")
+        // A start in progress, an earlier choice's included, would fail if its process were
+        // stopped under it; once it is done, this one restarts onto the latest choice.
+        while isStarting {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard process != nil else { return }
+        let wasPlaying = PlayerModel.shared.isPlayingHere && PlayerModel.shared.playback?.isPlaying == true
+        await stop()
+        playsOnWhenReady = wasPlaying
+        await start()
+    }
+
+    private func forgetOutputDevice() {
+        debugLog("Soloist", "Output \(outputDevice ?? "") is gone, playing on the system output")
+        outputDevice = nil
+        UserDefaults.standard.removeObject(forKey: Self.outputDeviceKey)
+    }
+
+    /// A chosen device that goes away is forgotten, and Soloist moves to the system output.
+    private func watchOutputs() {
+        guard !watchesOutputs else { return }
+        watchesOutputs = true
+        Task {
+            for await devices in Observations({ AudioOutputs.shared.devices }) {
+                if Self.isGone(outputDevice, from: devices) {
+                    await chooseOutput(nil)
+                }
+            }
+        }
+    }
+
+    nonisolated static func isGone(_ uid: String?, from devices: [AudioOutput]) -> Bool {
+        guard let uid else { return false }
+        return !devices.contains { $0.uid == uid }
+    }
+
+    nonisolated static func outputArguments(_ uid: String?) -> [String] {
+        uid.map { ["-d", $0] } ?? []
     }
 }
 

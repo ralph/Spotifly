@@ -349,6 +349,11 @@
 "soloist.quality.failed" = "Spotify did not take the change.";
 "soloist.quality.unreadable" = "Spotify could not be asked for the quality. Open Settings again to retry.";
 "speakers.set_up_soloist" = "Set Up Soloist to Play on This Mac";
+"speakers.output_on_this_mac" = "Output on This Mac";
+"speakers.output" = "Output";
+"speakers.output.system %@" = "System Output (%@)";
+"speakers.output.system_unnamed" = "System Output";
+"speakers.output_hint" = "Only Spotifly plays on the device you choose. The rest of the Mac keeps the system output.";
 "soloist.error.download %lld" = "Spotify's download server answered %lld.";
 "soloist.error.unpack" = "Soloist could not be unpacked or started.";
 "soloist.error.signature" = "The download is not signed by Spotify, so it was not run.";

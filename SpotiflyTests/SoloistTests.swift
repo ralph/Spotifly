@@ -98,3 +98,21 @@ struct SoloistTargetTests {
         #expect(!model.needsSoloist)
     }
 }
+
+struct SoloistOutputTests {
+    private let speakers = AudioOutput(uid: "BuiltInSpeakerDevice", name: "MacBook Air-Lautsprecher")
+
+    @Test func `a chosen device goes to Soloist as -d, the system output as nothing`() {
+        #expect(SoloistEngine.outputArguments("BuiltInSpeakerDevice") == ["-d", "BuiltInSpeakerDevice"])
+        #expect(SoloistEngine.outputArguments(nil) == [])
+    }
+
+    @Test func `a chosen device that is no longer listed is gone`() {
+        #expect(SoloistEngine.isGone("BuiltInSpeakerDevice", from: []))
+        #expect(!SoloistEngine.isGone("BuiltInSpeakerDevice", from: [speakers]))
+    }
+
+    @Test func `the system output is never gone`() {
+        #expect(!SoloistEngine.isGone(nil, from: []))
+    }
+}
