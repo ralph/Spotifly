@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-07
+
 ### Added
 - **Speakers chooses the device Soloist plays on, while the rest of the Mac keeps its output.** A new section, Output on This Mac, offers System Output, named after the current macOS output, and the devices System Settings → Sound lists as outputs: those that can be the default output (`kAudioDevicePropertyDeviceCanBeDefaultDevice`), so Microsoft Teams Audio is left out as there. AirPlay is left out too: macOS makes an AirPlay device only while it is the system output, so a HomePod is reached through System Output, which Soloist follows by itself. Soloist 1.4 added `-d, --audio-device` with a CoreAudio UID on macOS, and reads it only as it starts, so a choice restarts it; if it was playing, Spotifly sends `play` on Soloist's own socket once it is logged in again, and it plays on at the same position about 0.6 s later. A transfer over Spotify fails there with HTTP 502, as Spotify does not list the new process yet. A chosen device that goes away, at launch or while playing, is forgotten, and Soloist moves to the system output (`AudioOutputs`, `SoloistEngine.chooseOutput`). Plan: `plans/done/choose-the-output-device.md`.
 
