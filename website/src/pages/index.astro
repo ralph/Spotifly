@@ -1,0 +1,382 @@
+---
+// The landing page (plans/open/product-website.md). Every element is drawn in its end state; src/scripts/motion.ts
+// animates it unless the visitor asked for reduced motion. The screenshots and covers come from the app's demo
+// mode (DEVELOPMENT.md → Screenshots): every artist and album is invented.
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import PaperPlane from '../components/PaperPlane.astro';
+import Gallery from '../components/Gallery.astro';
+import { brew, faq, links, shortcuts, site, version } from '../data/site';
+import icon from '../../../images/icon.png';
+import nowPlaying from '../../../images/screenshots/nowplaying-dark.webp';
+import playingOn from '../../../images/screenshots/playingon-dark.webp';
+import miniplayer from '../../../images/screenshots/miniplayer-dark.webp';
+
+const covers = import.meta.glob<{ default: ImageMetadata }>('../../../demo/covers/*.jpg', { eager: true });
+const cover = (id: string) => covers[`../../../demo/covers/${id}.jpg`].default;
+const shelf = [
+  'paperlanterns', 'loudweather', 'bluehoursessions', 'satellitehearts', 'afterglowavenue', 'orbitclub',
+  'latenightdrive', 'mothlight', 'smallhours', 'softmachines', 'nightswim', 'latetrains',
+].map(cover);
+const floating = [
+  { src: cover('afterglowavenue'), class: 'left-[-40px] top-[90px] w-[150px] -rotate-9', speed: -60 },
+  { src: cover('orbitclub'), class: 'left-[30px] top-[330px] w-[110px] rotate-6', speed: 40 },
+  { src: cover('latenightdrive'), class: 'right-[-30px] top-[40px] w-[140px] rotate-8', speed: -40 },
+  { src: cover('mothlight'), class: 'right-[40px] top-[300px] w-[104px] -rotate-5', speed: 70 },
+];
+
+const wrap = 'mx-auto max-w-[1200px] px-[max(4vw,20px)]';
+const band = 'pt-[clamp(96px,11vw,160px)]';
+const h2 = 'text-[clamp(36px,4.6vw,64px)] leading-none font-extrabold text-paper';
+const tile = 'tile rounded-[28px] p-9';
+const darkTile = `${tile} border border-line bg-panel`;
+const tileTitle = 'mt-[18px] text-[26px] leading-tight font-extrabold';
+---
+<Base title={site.title} description={site.description}>
+  <script is:inline slot="head">
+    // Hide what the take-off draws in ([data-intro]) until motion.ts has set its start, so the end state doesn't
+    // flash first. If the script never runs, the class goes after 3 s and the page shows as it is.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var root = document.documentElement;
+      root.classList.add('js-intro');
+      setTimeout(function () { root.classList.remove('js-intro'); }, 3000);
+    }
+  </script>
+
+  <header class={`${wrap} relative z-10 flex flex-wrap items-center justify-between gap-4 py-[22px]`}>
+    <a href="#top" class="flex items-center gap-2.5 text-paper no-underline hover:text-paper">
+      <Image src={icon} alt="" width={36} height={36} densities={[1, 2]} />
+      <span class="font-display text-[22px] font-extrabold">Spotifly</span>
+    </a>
+    <nav aria-label="Main" class="flex flex-wrap items-center gap-x-7 gap-y-2 text-[15px] font-medium">
+      <a href="#why" class="hidden text-muted no-underline hover:text-paper sm:inline">Features</a>
+      <a href="#gallery" class="hidden text-muted no-underline hover:text-paper sm:inline">Gallery</a>
+      <a href="#setup" class="hidden text-muted no-underline hover:text-paper sm:inline">Setup</a>
+      <a href="#faq" class="hidden text-muted no-underline hover:text-paper sm:inline">FAQ</a>
+      <a href={links.repo} class="inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-paper no-underline hover:border-mint hover:text-paper">
+        <svg id="nav-star" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFC857" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"></path></svg>
+        Star on GitHub
+      </a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero relative px-[max(4vw,20px)] pt-[clamp(32px,5vw,56px)] text-center">
+      <div
+        class="pointer-events-none absolute top-10 left-1/2 h-[700px] w-[1100px] max-w-full -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(46,204,140,0.28),rgba(19,163,148,0.10)_60%,transparent)]"
+        aria-hidden="true">
+      </div>
+      <PaperPlane />
+      <div class="relative mx-auto max-w-[1160px]">
+        <p class="mb-7 inline-flex rounded-full bg-mint/12 px-3.5 py-1.5 text-sm font-semibold text-mint">
+          Version {version} · free and open source
+        </p>
+        <h1 class="text-[clamp(44px,6.6vw,96px)] leading-[0.95] font-extrabold text-paper">
+          <span class="line block" data-intro>Spotify, but it feels</span>{' '}
+          <span class="line block" data-intro>like a <span class="mac text-mint">Mac app.</span></span>
+        </h1>
+        <p class="mx-auto mt-7 max-w-[620px] text-xl text-muted">
+          A small, fast, native Spotify player for macOS, written in SwiftUI. No web view, no Electron, just your
+          music in a window that behaves.
+        </p>
+        <div class="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          <a href={links.download} class="pill bg-mint text-[17px] text-ink shadow-[0_10px_30px_rgba(124,240,166,0.35)] hover:bg-mint-light hover:text-ink">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"></path></svg>
+            Download for Mac
+          </a>
+          <div class="inline-flex h-14 max-w-full items-center gap-3 rounded-full border border-line bg-deep pr-2 pl-5 font-mono text-[15px]">
+            <code class="truncate"><span class="text-mint" aria-hidden="true">$ </span>{brew}</code>
+            <button
+              id="copy"
+              type="button"
+              class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-faint hover:bg-panel hover:text-paper"
+              aria-label="Copy the Homebrew command"
+              data-text={brew}
+              hidden
+            >
+              <svg class="copy-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>
+              <svg class="done-icon hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7CF0A6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>
+            </button>
+          </div>
+        </div>
+        <p class="mt-4 text-sm text-faint">macOS 27 · Spotify Premium</p>
+        <p role="status" class="sr-only" id="copied"></p>
+        <button id="still" type="button" class="mt-3 cursor-pointer text-sm text-faint underline underline-offset-4 hover:text-paper" hidden>
+          Stop the animations
+        </button>
+      </div>
+
+      <div class="window-wrap relative mx-auto mt-[clamp(40px,6vw,72px)] max-w-[1180px] [perspective:1400px]">
+        {
+          floating.map((f) => (
+            <Image
+              src={f.src}
+              alt=""
+              width={300}
+              class={`float-cover absolute hidden rounded-[14px] shadow-[0_20px_50px_rgba(0,0,0,0.5)] lg:block ${f.class}`}
+              data-speed={f.speed}
+            />
+          ))
+        }
+        <Image
+          src={nowPlaying}
+          alt="Spotifly showing the album Afterglow Avenue, the Now Playing panel and the player bar"
+          widths={[800, 1400, 2000, 2624]}
+          sizes="(min-width: 1200px) 1040px, 92vw"
+          loading="eager"
+          fetchpriority="high"
+          class="window relative mx-auto block w-full drop-shadow-[0_40px_80px_rgba(0,0,0,0.6)] lg:w-[88%]"
+        />
+      </div>
+    </section>
+
+    <section aria-label="Invented albums from the demo library" class="shelf pt-[72px]">
+      <div class="shelf-window flex justify-center overflow-hidden">
+        <div class="shelf-track flex w-max shrink-0 gap-[18px]">
+          {
+            [0, 1].map((copy) => (
+              <div class="shelf-set flex gap-[18px]" aria-hidden={copy === 1 ? 'true' : undefined}>
+                {shelf.map((src) => (
+                  <Image src={src} alt="" width={240} class="shelf-cover size-[120px] rounded-xl" />
+                ))}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+      <p class="mt-[18px] px-5 text-center text-[13px] text-faint">
+        Every artist and cover on this page is invented, drawn in code for the app's demo library.
+      </p>
+    </section>
+
+    <section id="why" class={`${wrap} ${band}`} aria-labelledby="h-why">
+      <p class="eyebrow">Why Spotifly</p>
+      <h2 id="h-why" class={`${h2} mt-3 mb-12 max-w-[760px]`}>All of Spotify. None of the browser in disguise.</h2>
+      <div class="tiles grid gap-5 md:grid-cols-3">
+        <div class={`${tile} flex flex-wrap items-center gap-7 bg-paper text-ink md:col-span-2`}>
+          <div class="flex-[1_1_280px]">
+            <h3 class="text-[34px] leading-[1.05] font-extrabold">A real Mac app.</h3>
+            <p class="mt-3.5 text-ink-muted">
+              SwiftUI from top to bottom: sidebar, toolbar, menus, light and dark mode. It looks and behaves the way
+              a Mac app should.
+            </p>
+          </div>
+          <div class="flex flex-[1_1_280px] gap-2.5" aria-hidden="true">
+            <div class="swatch flex h-[150px] flex-1 items-end rounded-2xl bg-[#E3F2EA] p-3.5 text-[13px] font-semibold text-ink-muted">Light</div>
+            <div class="swatch flex h-[150px] flex-1 items-end rounded-2xl bg-deep p-3.5 text-[13px] font-semibold text-muted">Dark</div>
+          </div>
+        </div>
+        <div class={`${tile} bg-sun text-[#2A1A00]`}>
+          <svg class="bolt" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>
+          <h3 class={tileTitle}>Small and quick.</h3>
+          <p class="mt-2.5 text-[#5A4000]">It starts fast, scrolls smoothly and stays out of the way.</p>
+        </div>
+        <div class={darkTile}>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#7CF0A6" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="bar" d="M3 12v3"></path><path class="bar" d="M7 8v10"></path><path class="bar" d="M11 4v16"></path><path class="bar" d="M15 8v10"></path><path class="bar" d="M19 11v4"></path></svg>
+          <h3 class={`${tileTitle} text-paper`}>Spotify's own sound.</h3>
+          <p class="mt-2.5 text-muted">Spotifly plays through Soloist, Spotify's official player. Up to lossless, set in Settings → Playback.</p>
+        </div>
+        <div class={`${tile} flex flex-wrap items-center gap-7 bg-teal text-[#03201C] md:col-span-2`}>
+          <div class="flex-[1_1_260px]">
+            <h3 class="text-[34px] leading-[1.05] font-extrabold">The remote for everything.</h3>
+            <p class="mt-3.5 text-[#06332D]">
+              Spotify Connect is built in. See every device on your account, move playback to your phone or your
+              speakers, and set their volume.
+            </p>
+          </div>
+          <ul class="devices flex flex-[1_1_260px] flex-col gap-2 text-[15px] font-semibold" aria-label="Example devices">
+            <li class="device active flex justify-between rounded-[14px] px-4 py-3" data-label="Computer"><span>This Mac</span><span class="state">Playing</span></li>
+            <li class="device flex justify-between rounded-[14px] px-4 py-3" data-label="Speaker"><span>Living Room</span><span class="state">Speaker</span></li>
+            <li class="device flex justify-between rounded-[14px] px-4 py-3" data-label="Phone"><span>Alex's iPhone</span><span class="state">Phone</span></li>
+          </ul>
+        </div>
+        <div class={darkTile}>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#7CF0A6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>
+          <h3 class={`${tileTitle} text-paper`}>Your choice of speaker.</h3>
+          <p class="mt-2.5 text-muted">Music in the headphones, everything else on the display's speakers.</p>
+        </div>
+        <div class={darkTile}>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#7CF0A6" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><rect x="12" y="11" width="7" height="5" rx="1"></rect></svg>
+          <h3 class={`${tileTitle} text-paper`}>A miniplayer.</h3>
+          <p class="mt-2.5 text-muted">Sits in a corner while you work, and the Now Playing panel shows what comes next.</p>
+        </div>
+        <div class={`${tile} bg-coral text-[#2A0B00]`}>
+          <div class="flex gap-2" aria-hidden="true"><span class="kbd key">⌘</span><span class="kbd key">L</span></div>
+          <h3 class={tileTitle}>Keyboard first.</h3>
+          <p class="mt-2.5 text-[#4A1A08]">Play, skip, like, search and move around without touching the mouse.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class={`${wrap} ${band} flex flex-wrap items-center gap-14`} aria-labelledby="h-on">
+      <div class="flex-[1_1_340px]">
+        <p class="eyebrow">Playing On</p>
+        <h2 id="h-on" class="mt-3 text-[clamp(36px,4.2vw,58px)] leading-none font-extrabold text-paper">Your whole house, one sidebar.</h2>
+        <p class="mt-5 text-[19px] text-muted">
+          Send the song from the Mac to the kitchen speaker, turn the living room down, pick up on your phone. And
+          on this Mac, choose which output plays it.
+        </p>
+      </div>
+      <div class="playing-on relative flex-[1.4_1_520px]">
+        <div class="slab absolute inset-x-[4%] inset-y-[8%] -rotate-3 rounded-[40px] bg-teal" aria-hidden="true"></div>
+        <div class="relative">
+          <Image
+            src={playingOn}
+            alt="Playing On, with the Spotify Connect devices and the output on this Mac"
+            widths={[800, 1400, 2000]}
+            sizes="(min-width: 1200px) 640px, 92vw"
+            loading="lazy"
+            class="block w-full"
+          />
+          <span class="ring pointer-events-none absolute top-[17.7%] left-[30.9%] size-[7%] -translate-1/2 rounded-full border-2 border-mint opacity-0" aria-hidden="true"></span>
+          <span class="ring pointer-events-none absolute top-[17.7%] left-[30.9%] size-[7%] -translate-1/2 rounded-full border-2 border-mint opacity-0" aria-hidden="true"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery" class={`${wrap} ${band} text-center`} aria-labelledby="h-gallery">
+      <p class="eyebrow">Gallery</p>
+      <h2 id="h-gallery" class={`${h2} mt-3`}>Take the tour.</h2>
+      <Gallery />
+    </section>
+
+    <section class={`${band} px-[max(4vw,20px)] text-center`} aria-labelledby="h-mini">
+      <h2 id="h-mini" class="text-[clamp(32px,3.8vw,52px)] leading-none font-extrabold text-paper">Small enough for a corner.</h2>
+      <p class="mt-4 text-muted">The miniplayer, with <span class="kbd mx-1 !h-8 !min-w-8 !text-[13px]">⌥</span><span class="kbd mr-1 !h-8 !min-w-8 !text-[13px]">⌘</span><span class="kbd !h-8 !min-w-8 !text-[13px]">M</span></p>
+      <Image
+        src={miniplayer}
+        alt="The miniplayer"
+        widths={[720, 1440]}
+        sizes="(min-width: 760px) 720px, 92vw"
+        loading="lazy"
+        class="mx-auto mt-10 block w-[min(720px,100%)] drop-shadow-[0_30px_60px_rgba(0,0,0,0.55)]"
+      />
+    </section>
+
+    <section class={`${wrap} ${band}`} aria-labelledby="h-keys">
+      <div class="flex flex-wrap gap-12 rounded-[36px] bg-paper p-[clamp(28px,4vw,56px)] text-[#06201F]">
+        <div class="flex-[1_1_300px]">
+          <h2 id="h-keys" class="text-[clamp(34px,3.8vw,52px)] leading-none font-extrabold">Hands stay on the keys.</h2>
+          <p class="mt-[18px] text-ink-muted">Settings → Shortcuts lists them all.</p>
+        </div>
+        <dl class="grid flex-[2_1_520px] gap-x-8 gap-y-3.5 sm:grid-cols-2">
+          {
+            shortcuts.map((s) => (
+              <div class="flex items-center justify-between gap-3">
+                <dt>{s.label}</dt>
+                <dd class="flex gap-1.5">
+                  {s.keys.map((k) => (
+                    <kbd class:list={['kbd', { 'min-w-[110px]': k === 'Space' }]}>{k}</kbd>
+                  ))}
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </section>
+
+    <section id="setup" class={`${wrap} ${band}`} aria-labelledby="h-setup">
+      <p class="eyebrow">Setup</p>
+      <h2 id="h-setup" class={`${h2} mt-3 mb-12`}>Up and running in five minutes.</h2>
+      <ol class="steps grid gap-5 md:grid-cols-3">
+        <li class={darkTile}>
+          <p class="font-display text-[64px] leading-none font-extrabold text-mint" aria-hidden="true">1</p>
+          <h3 class={`${tileTitle} text-paper`}>Install</h3>
+          <p class="mt-2.5 text-muted">
+            With <a href={links.homebrew}>Homebrew</a>, or <a href={links.download}>download the latest release</a>,
+            unzip it and move Spotifly to your Applications folder.
+          </p>
+        </li>
+        <li class={darkTile}>
+          <p class="font-display text-[64px] leading-none font-extrabold text-sun" aria-hidden="true">2</p>
+          <h3 class={`${tileTitle} text-paper`}>Sign in</h3>
+          <p class="mt-2.5 text-muted">Click Connect with Spotify and allow it in the browser. Your library is there, and your other devices answer.</p>
+        </li>
+        <li class={darkTile}>
+          <p class="font-display text-[64px] leading-none font-extrabold text-coral" aria-hidden="true">3</p>
+          <h3 class={`${tileTitle} text-paper`}>Play on this Mac</h3>
+          <p class="mt-2.5 text-muted">
+            In Settings → Playback, get a free Soloist key from Spotify and paste it. Spotifly downloads Spotify's
+            player and runs it for you. Once, choose Spotifly as the device in the Spotify app on your phone.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="faq" class={`mx-auto max-w-[860px] px-[max(4vw,20px)] ${band}`} aria-labelledby="h-faq">
+      <h2 id="h-faq" class={`${h2} mb-9`}>Questions, answered.</h2>
+      {
+        faq.map((item, i) => (
+          <details class:list={['group border-t border-line py-[22px]', { 'border-b': i === faq.length - 1 }]} open={i === 0}>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-[22px] font-bold text-paper [&::-webkit-details-marker]:hidden">
+              {item.q}
+              <svg class="shrink-0 transition-transform group-open:rotate-45" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7CF0A6" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+            </summary>
+            <p class="mt-3 text-muted">{item.a}</p>
+          </details>
+        ))
+      }
+    </section>
+  </main>
+
+  <footer class="star-band relative mt-[clamp(96px,11vw,160px)] bg-mint px-[max(4vw,20px)] pt-[clamp(72px,9vw,120px)] pb-14 text-center text-ink">
+    <svg id="big-star" class="mx-auto block" width="132" height="132" viewBox="0 0 40 40" aria-hidden="true">
+      <g class="sparks" stroke="#04201A" stroke-width="1.4" stroke-linecap="round" opacity="0">
+        <path d="M20 2v3"></path><path d="M33 8l-2 2"></path><path d="M38 20h-3"></path><path d="M7 8l2 2"></path>
+        <path d="M2 20h3"></path><path d="M31 31l-2-2"></path><path d="M9 31l2-2"></path>
+      </g>
+      <path class="star" d="M20 7l3.3 6.7 7.3 1-5.3 5.2 1.3 7.3L20 23.8l-6.6 3.4 1.3-7.3-5.3-5.2 7.3-1z" fill="#FFC857" stroke="#04201A" stroke-width="0.9" stroke-linejoin="round"></path>
+    </svg>
+    <h2 class="mt-6 text-[clamp(40px,5.6vw,80px)] leading-[0.95] font-extrabold">Made your Mac<br />a little nicer?</h2>
+    <p class="mx-auto mt-5 max-w-[520px] text-[19px] text-[#0A3A2C]">A star on GitHub helps other people find Spotifly.</p>
+    <div class="mt-9 flex flex-wrap justify-center gap-3.5">
+      <a href={links.repo} class="star-btn pill bg-ink text-paper hover:bg-[#0A3A2C] hover:text-paper">Star on GitHub</a>
+      <a href={links.download} class="pill border-2 border-ink text-ink hover:bg-ink/10 hover:text-ink">Download for Mac</a>
+    </div>
+    <div class="mx-auto mt-[clamp(72px,9vw,120px)] flex max-w-[1136px] flex-wrap justify-between gap-4 border-t border-ink/25 pt-7 text-left text-sm text-[#0A3A2C]">
+      <p>Spotifly is not affiliated with Spotify. <a href={links.license} class="text-ink">MIT License</a>.</p>
+      <p class="flex flex-wrap gap-6">
+        <a href={links.repo} class="text-ink">GitHub</a>
+        <a href={links.changelog} class="text-ink">What's new</a>
+        <a href="#top" class="text-ink">Back to top</a>
+      </p>
+    </div>
+  </footer>
+</Base>
+
+<style>
+  :global(.js-intro [data-intro]) {
+    visibility: hidden;
+  }
+  .device {
+    background: rgb(244 251 247 / 0.55);
+  }
+  .device.active {
+    background: var(--color-paper);
+  }
+  .device.active .state {
+    color: #0a7a6e;
+  }
+  /* The shelf: a centred row without motion, an endless one with it (motion.ts moves the track). */
+  .shelf-set[aria-hidden] {
+    display: none;
+  }
+  :global(.motion) .shelf-set[aria-hidden] {
+    display: flex;
+  }
+  :global(.motion) .shelf-window {
+    justify-content: flex-start;
+  }
+  :global(.motion) .shelf-cover {
+    transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  :global(.motion) .shelf-cover:hover {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+</style>
+
+<script>
+  import '../scripts/motion';
+  import '../scripts/copy';
+</script>

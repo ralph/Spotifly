@@ -15,7 +15,7 @@ Open source, free, and made for people who like their Mac apps to feel like Mac 
 ![macOS 27](https://img.shields.io/badge/macOS-27-black?logo=apple)
 [![MIT License](https://img.shields.io/github/license/ralph/Spotifly?color=blue)](LICENSE)
 
-[**Download for Mac**](https://github.com/ralph/Spotifly/releases/latest) · [Website](https://ralph.github.io/Spotifly/) · [What's new](CHANGELOG.md)
+[**Download for Mac**](https://github.com/ralph/Spotifly/releases/latest) · [Website](https://spotifly.saltybytes.de) · [What's new](CHANGELOG.md)
 
 ```bash
 brew install ralph/spotifly/spotifly

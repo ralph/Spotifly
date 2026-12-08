@@ -1,0 +1,118 @@
+/* The Spotifly website (plans/open/product-website.md). A night page in the icon's colours. Tokens live in
+   @theme, so Tailwind utilities (bg-night, text-mint, font-display, …) use them. */
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/assets/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/fonts/inter-latin.woff2') format('woff2');
+}
+
+@theme {
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --color-night: #061417;
+  --color-deep: #0b2226;
+  --color-panel: #0e2c30;
+  --color-line: #1e4a4c;
+  --color-on-night: #e6f5ee;
+  --color-muted: #bfdcd0;
+  --color-faint: #8fb5a8;
+  --color-paper: #f4fbf7;
+  --color-ink: #04201a;
+  --color-ink-muted: #2e504a;
+
+  --color-mint: #7cf0a6;
+  --color-mint-light: #b6f9cf;
+  --color-teal: #13a394;
+  --color-sun: #ffc857;
+  --color-coral: #ff7a59;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+  body {
+    background: var(--color-night);
+    color: var(--color-on-night);
+    font: 17px/1.55 var(--font-sans);
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  a {
+    color: var(--color-mint);
+  }
+  a:hover {
+    color: var(--color-mint-light);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sun);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  /* A section's small label above its headline. */
+  .eyebrow {
+    color: var(--color-mint);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--color-paper);
+    color: #06201f;
+    font: 600 15px var(--font-sans);
+    box-shadow: 0 4px 0 #8fc9b0;
+  }
+  .kbd.pressed {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #8fc9b0;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 56px;
+    padding: 0 28px;
+    border-radius: 999px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+}

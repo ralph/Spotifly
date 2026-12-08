@@ -1,0 +1,135 @@
+---
+// The tour: six screenshots. Without JavaScript they stand in a grid, each with its caption. With it, a tab bar
+// shows one at a time: the green pill slides to the picked tab and the screenshot fades in from the side.
+import { Image } from 'astro:assets';
+import home from '../../../images/screenshots/home-dark.webp';
+import album from '../../../images/screenshots/album-light.webp';
+import playlist from '../../../images/screenshots/playlist-dark.webp';
+import artist from '../../../images/screenshots/artist-light.webp';
+import queue from '../../../images/screenshots/queue-dark.webp';
+import favorites from '../../../images/screenshots/favorites-light.webp';
+
+const shots = [
+  { id: 'home', label: 'Start page', src: home, caption: 'What you played lately, and what you play most.' },
+  { id: 'album', label: 'Albums', src: album, caption: 'Your library in three columns, in light or dark.' },
+  { id: 'playlist', label: 'Playlists', src: playlist, caption: 'Every track a click away.' },
+  { id: 'artist', label: 'Artists', src: artist, caption: 'Top tracks and every album.' },
+  { id: 'queue', label: 'Queue', src: queue, caption: 'Drag to reorder what comes next.' },
+  { id: 'favorites', label: 'Favorites', src: favorites, caption: 'Your liked songs, sorted any way you like.' },
+];
+---
+<div class="gallery" data-gallery>
+  <div class="mt-9 flex justify-center">
+    <div
+      role="tablist"
+      aria-label="Screens"
+      class="relative inline-flex flex-wrap justify-center gap-1.5 rounded-[28px] bg-panel p-1.5"
+      hidden
+    >
+      <span class="indicator absolute rounded-full bg-mint" aria-hidden="true"></span>
+      {
+        shots.map((shot, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`tab-${shot.id}`}
+            aria-controls={`shot-${shot.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'}
+            tabindex={i === 0 ? 0 : -1}
+            class="relative h-11 cursor-pointer rounded-full px-5 text-[15px] font-semibold text-muted aria-selected:text-ink"
+          >
+            {shot.label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+  <div class="panels mt-8 grid gap-x-8 gap-y-12 md:grid-cols-2">
+    {
+      shots.map((shot) => (
+        <figure id={`shot-${shot.id}`} role="tabpanel" aria-labelledby={`tab-${shot.id}`}>
+          <figcaption class="mb-5 text-muted">
+            <strong class="text-on-night">{shot.label}:</strong> {shot.caption}
+          </figcaption>
+          <Image
+            src={shot.src}
+            alt={`Spotifly: ${shot.label}`}
+            widths={[800, 1400, 2000, 2624]}
+            sizes="(min-width: 1200px) 1136px, 94vw"
+            loading="lazy"
+            class="w-full drop-shadow-[0_30px_60px_rgba(0,0,0,0.55)]"
+          />
+        </figure>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .indicator {
+    transition:
+      left 0.35s cubic-bezier(0.3, 1.3, 0.5, 1),
+      width 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  :global(.gallery.tabs) .panels {
+    display: block;
+  }
+  :global(.gallery.tabs) figcaption {
+    text-align: center;
+  }
+  :global(.gallery.tabs) figcaption strong {
+    display: none;
+  }
+  :global(.motion) .gallery.tabs figure.enter img {
+    animation: enter 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+</style>
+
+<script>
+  // Turns the grid into tabs, with the arrow keys moving between them as ARIA's tab pattern asks.
+  for (const gallery of document.querySelectorAll<HTMLElement>('[data-gallery]')) {
+    const list = gallery.querySelector<HTMLElement>('[role=tablist]')!;
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const panels = tabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')!)!);
+    const indicator = list.querySelector<HTMLElement>('.indicator')!;
+    const place = (tab: HTMLElement) => {
+      indicator.style.left = `${tab.offsetLeft}px`;
+      indicator.style.top = `${tab.offsetTop}px`;
+      indicator.style.width = `${tab.offsetWidth}px`;
+      indicator.style.height = `${tab.offsetHeight}px`;
+    };
+    const select = (index: number, focus = false) => {
+      tabs.forEach((tab, i) => {
+        const on = i === index;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        panels[i].hidden = !on;
+        panels[i].classList.toggle('enter', on);
+      });
+      place(tabs[index]);
+      if (focus) tabs[index].focus();
+    };
+    list.hidden = false;
+    gallery.classList.add('tabs');
+    panels.forEach((panel, i) => (panel.hidden = i !== 0));
+    place(tabs[0]);
+    tabs.forEach((tab, i) => tab.addEventListener('click', () => select(i)));
+    list.addEventListener('keydown', (event) => {
+      const current = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+      const next = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select((next + tabs.length) % tabs.length, true);
+    });
+    new ResizeObserver(() => {
+      const current = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
+      if (current) place(current);
+    }).observe(list);
+  }
+</script>
