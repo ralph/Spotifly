@@ -88,10 +88,36 @@ Debug builds also read a few environment variables that drive playback without t
 | `SPOTIFLY_DEBUG_TRANSFER_TO=<name>` with `SPOTIFLY_DEBUG_TRANSFER_TO_AFTER=<s>` | Hands playback to the named device |
 | `SPOTIFLY_DEBUG_REINIT_AFTER=<s>` | Rebuilds the session as Speakers → Reconnect does, and logs the bar's track before and after |
 | `SPOTIFLY_DEBUG_RESUME_AFTER=<s>` | Presses Play, as the bar's button does: a resume on the active device, or with none, a transfer of the last playback to Soloist |
+| `SPOTIFLY_DEBUG_DEMO=<folder>` | Signs in to the invented library in `<folder>`, normally `demo/`, with no account, no network and no Soloist: the README's screenshots. See below |
 
 Connect only shows its problems with a second device, such as Spotify's web player. A
 second instance under `SPOTIFLY_DEBUG_DEVICE_ID` is not a second player: it runs Soloist
 from the same folder, and stops the first instance's Soloist to start its own.
+
+### Screenshots
+
+The README's screenshots show the demo mode, so they show no one's real music and look the
+same on every Mac. `demo/library.json` lists the invented artists, albums, playlists, liked
+songs, devices and the song playing; `demo/make-covers.swift` draws every cover from it:
+
+```bash
+swiftc -O demo/make-covers.swift -o /tmp/make-covers && /tmp/make-covers demo
+```
+
+Launch the Debug build through LaunchServices, so its window is the active one, in English
+and in the look you want (`-appearanceMode light` or `dark`, the app's own setting):
+
+```bash
+open -n --env SPOTIFLY_DEBUG_DEMO="$PWD/demo" -a "$(xcodebuild -scheme Spotifly -showBuildSettings 2>/dev/null | awk '/ BUILT_PRODUCTS_DIR /{print $3}')/Spotifly.app" \
+  --args -AppleLanguages "(en)" -AppleLocale en_US -appearanceMode light
+```
+
+The song restarts every minute, so the bar stays mid-song. Capture a window with its shadow
+and without the pointer by its window id (`screencapture -x -l<id> shot.png`), and convert it
+for the README with `cwebp -q 90 -m 6 -alpha_q 100`. Nothing plays and nothing is fetched,
+so search, playing and the artist pages' popular tracks show nothing. Nothing reaches the
+account either: there is no access token, Soloist does not start, and Sign Out leaves the
+real login alone. The demo shares the real app's keychain and defaults.
 
 Three things to know about signing in:
 

@@ -46,6 +46,13 @@ final class AuthViewModel {
         guard sessions.current == nil else { return }
         let session = sessions.start()
         PlaybackViewModel.shared.attach(store: session.store, trackService: session.trackService)
+        #if DEBUG
+            // No account and no player: the store and the player model are filled instead.
+            if DemoLibrary.isOn {
+                DemoLibrary.install(into: session)
+                return
+            }
+        #endif
         Task { await PlaybackViewModel.shared.initializeIfNeeded() }
         // This Mac's player, if the user has set Soloist up: it plays for the signed-in account,
         // so it starts with its session, and `logout()` makes it forget the account.
@@ -95,6 +102,13 @@ final class AuthViewModel {
     }
 
     func loadFromKeychain() {
+        #if DEBUG
+            if DemoLibrary.isOn {
+                isSignedIn = true
+                isLoading = false
+                return
+            }
+        #endif
         isLoading = true
         Task {
             isSignedIn = await KeymasterSession.shared.hasGrant
@@ -228,6 +242,14 @@ final class AuthViewModel {
         authLifecycle &+= 1
         // A grant's refusal belongs to the session it was refused in, not to the login screen.
         errorMessage = nil
+        #if DEBUG
+            // The demo's login is not the account's: clearing credentials would sign the real app out.
+            if DemoLibrary.isOn {
+                DemoLibrary.stop()
+                isSignedIn = false
+                return
+            }
+        #endif
 
         await PlaybackViewModel.shared.shutdownForLogout()
         await SoloistEngine.shared.forgetLogin()

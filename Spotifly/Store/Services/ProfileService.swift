@@ -135,4 +135,12 @@ final class ProfileService {
         answered = true
         sessionLoad?.cancel()
     }
+
+    #if DEBUG
+        /// The invented profile of `DemoLibrary`, as if a request had answered with it.
+        func showDemo(_ profile: UserProfile) {
+            store.setUserProfile(profile)
+            answered = true
+        }
+    #endif
 }

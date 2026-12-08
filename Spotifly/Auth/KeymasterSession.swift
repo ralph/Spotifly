@@ -120,6 +120,10 @@ actor KeymasterSession {
     /// Throws rather than returning nil when there is no grant: every caller needs a token to
     /// do anything at all, and "not authorized yet" is a state the UI already handles.
     func accessToken(now: Date = Date()) async throws -> String {
+        #if DEBUG
+            // The demo shares the real app's keychain: nothing it does may reach the account.
+            if DemoLibrary.isOn { throw KeymasterSessionError.noGrant }
+        #endif
         guard let current = tokens else {
             throw KeymasterSessionError.noGrant
         }
