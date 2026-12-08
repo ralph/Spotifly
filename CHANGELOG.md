@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **A demo mode for screenshots, in Debug builds only.** `SPOTIFLY_DEBUG_DEMO=<folder>` signs the app in to an invented library, with no account, no network and no Soloist: six artists, twelve albums, four playlists, liked songs, four Connect devices and a song playing, from `demo/library.json`. `demo/make-covers.swift` draws every cover with CoreGraphics. The store is filled with everything the services check before they fetch, so no request is made, and the player model gets a snapshot that restarts the song every minute (`DemoLibrary`). Plan: `plans/done/readme-screenshots-from-a-demo-mode.md`.
 
+### Changed
+- **A new README**: a hero with the icon, the download and the `brew` line, light and dark screenshots of the demo library, why Spotifly, a five-minute setup, the shortcuts and an FAQ. The screenshots replace those of a real library.
+
 ## [2.0.2] - 2026-12-07
 
 ### Added
