@@ -124,6 +124,10 @@ final class SoloistEngine {
 
     /// Starts Soloist if it is set up and not running: installs or renews the build first.
     func start() async {
+        #if DEBUG
+            // The demo's Soloist only looks ready (`showDemo`); the real one would play for the account.
+            if DemoLibrary.isOn { return }
+        #endif
         guard Self.isSetUp, process == nil, !isStarting else { return }
         guard let key = KeychainManager.loadSoloistKey(), !key.isEmpty else {
             status = .failed(String(localized: "soloist.error.no_key"))
@@ -411,11 +415,23 @@ final class SoloistEngine {
         }
     }
 
+    #if DEBUG
+        /// `DemoLibrary`'s Soloist: ready under the device id its device list names as this Mac,
+        /// without running.
+        func showDemo(deviceId: String) {
+            self.deviceId = deviceId
+            status = .ready
+        }
+    #endif
+
     // MARK: - Output device
 
     /// Plays on another device, or on the system output for nil. Soloist reads it only as it
     /// starts, so a running Soloist starts again at once, and plays on if it was playing.
     func chooseOutput(_ uid: String?) async {
+        #if DEBUG
+            if DemoLibrary.isOn { return }
+        #endif
         guard uid != outputDevice else { return }
         outputDevice = uid
         UserDefaults.standard.set(uid, forKey: Self.outputDeviceKey)

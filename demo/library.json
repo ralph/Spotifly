@@ -1,0 +1,133 @@
+{
+  "profile": { "id": "alexrivera", "name": "Alex Rivera" },
+  "artists": [
+    { "id": "neonharbor", "name": "Neon Harbor", "style": "blobs", "colors": ["#ff6a88", "#ffb86c", "#24124a"] },
+    { "id": "maravale", "name": "Mara Vale", "style": "rings", "colors": ["#fda085", "#f6d365", "#fff1e0", "#c8553d"] },
+    { "id": "velvetstatic", "name": "The Velvet Static", "style": "grid", "colors": ["#d7263d", "#f4ebd0", "#141414", "#f2c14e", "#f4ebd0"] },
+    { "id": "kofiamari", "name": "Kofi Amari", "style": "glow", "colors": ["#e9b949", "#f5d491", "#0b1426"] },
+    { "id": "juniperowls", "name": "Juniper & The Owls", "style": "blobs", "colors": ["#c3aed6", "#a8e6cf", "#2b2547"] },
+    { "id": "djpolaris", "name": "DJ Polaris", "style": "waves", "colors": ["#2a1b5e", "#7f5af0", "#2cb67d"] }
+  ],
+  "albums": [
+    {
+      "id": "afterglowavenue", "name": "Afterglow Avenue", "artist": "neonharbor", "released": "2025-09-12",
+      "style": "sunset", "colors": ["#ff6a88", "#ffb86c", "#3a1c71"], "font": "Futura-Bold",
+      "tracks": [["Neon Boulevard", 214], ["Afterglow", 242], ["Palm Shadows", 228], ["Midnight Arcade", 255],
+                 ["Chrome Hearts", 201], ["Coastline Radio", 237], ["Overdrive", 273], ["Last Train to Venice Beach", 306],
+                 ["Static Kisses", 220], ["Sunrise, Eventually", 288]]
+    },
+    {
+      "id": "nightswim", "name": "Night Swim", "artist": "neonharbor", "released": "2023-06-02",
+      "style": "waves", "colors": ["#0f2027", "#2c5364", "#7ee8fa"], "font": "AvenirNext-DemiBold",
+      "tracks": [["Deep End", 231], ["Pool Lights", 204], ["Chlorine Dreams", 249], ["Underwater Telephone", 262],
+                 ["Night Swim", 296], ["Floating", 218], ["Lifeguard Off Duty", 193], ["Surface Tension", 270]]
+    },
+    {
+      "id": "paperlanterns", "name": "Paper Lanterns", "artist": "maravale", "released": "2026-03-20",
+      "style": "glow", "colors": ["#f6d365", "#fda085", "#2d1b3d"], "font": "Didot",
+      "tracks": [["Paper Lanterns", 236], ["The River Knows", 211], ["Kettle Song", 184], ["Lighthouse Keeper", 259],
+                 ["Wool & Weather", 202], ["Smoke Signals", 227], ["Hold the Ladder", 244], ["Every Window Lit", 268],
+                 ["Late Ferry", 219]]
+    },
+    {
+      "id": "smallhours", "name": "Small Hours", "artist": "maravale", "released": "2022-11-04",
+      "style": "type", "colors": ["#f3ead8", "#2f2a24", "#c8553d"], "font": "Didot-Bold",
+      "tracks": [["3 A.M. Kitchen", 197], ["Small Hours", 233], ["Postcards", 208], ["Unmade Bed", 246],
+                 ["Frost on the Glass", 221], ["Quiet Street", 190], ["Goodnight, Again", 254]]
+    },
+    {
+      "id": "loudweather", "name": "Loud Weather", "artist": "velvetstatic", "released": "2024-04-19",
+      "style": "stripes", "colors": ["#d7263d", "#f4ebd0", "#141414"], "font": "Futura-CondensedExtraBold",
+      "tracks": [["Thunder in the Basement", 178], ["Loud Weather", 201], ["Broken Amp Blues", 214], ["Rain Check", 165],
+                 ["Fuzz Machine", 189], ["Lightning Rod", 207], ["Storm Drain", 232], ["Feedback Loop", 241]]
+    },
+    {
+      "id": "basementtapes2", "name": "Basement Tapes Vol. 2", "artist": "velvetstatic", "released": "2025-02-14",
+      "style": "grid", "colors": ["#f2c14e", "#f78154", "#4d9078", "#1f1f1f", "#f4ebd0"], "font": "AmericanTypewriter-Bold",
+      "tracks": [["Take One", 152], ["Garage Door", 188], ["Cheap Guitars", 171], ["Neighbours Complain", 203],
+                 ["Tape Hiss", 166], ["Wrong Chord, Right Song", 219], ["Take Seven", 240]]
+    },
+    {
+      "id": "bluehoursessions", "name": "Blue Hour Sessions", "artist": "kofiamari", "released": "2025-10-31",
+      "style": "blobs", "colors": ["#1b3a6b", "#e9b949", "#0b1426"], "font": "Avenir-Heavy",
+      "tracks": [["Blue Hour", 312], ["Velvet Smoke", 287], ["Brass & Rain", 301], ["Last Call at the Lantern", 346],
+                 ["Saxophone Moon", 275], ["Slow Burn", 333], ["Night Bus Home", 298], ["Coda for Lagos", 361]]
+    },
+    {
+      "id": "latetrains", "name": "Late Trains", "artist": "kofiamari", "released": "2023-01-27",
+      "style": "type", "colors": ["#e9b949", "#16213e", "#f8f1e5"], "font": "AvenirNext-Heavy",
+      "tracks": [["Platform 9", 264], ["Late Trains", 291], ["Sleeper Car", 309], ["Ticket Stub", 238],
+                 ["Signal Lights", 276], ["Terminus", 322]]
+    },
+    {
+      "id": "mothlight", "name": "Moth Light", "artist": "juniperowls", "released": "2026-05-08",
+      "style": "glow", "colors": ["#c3aed6", "#fbd3e9", "#1d1a39"], "font": "AvenirNext-UltraLight",
+      "tracks": [["Moth Light", 248], ["Porch Lamp", 213], ["Soft Static", 236], ["Ghost Orchid", 259],
+                 ["Silver Wings", 224], ["Summer Fever", 205], ["Dusk Choir", 277], ["Glow", 301], ["Lullaby for Insomniacs", 266]]
+    },
+    {
+      "id": "softmachines", "name": "Soft Machines", "artist": "juniperowls", "released": "2021-08-13",
+      "style": "rings", "colors": ["#a8e6cf", "#dcedc1", "#ffaaa5", "#ff8b94"], "font": "AvenirNext-Medium",
+      "tracks": [["Soft Machines", 229], ["Cassette Heart", 211], ["Daydream Engine", 246], ["Paper Robots", 198],
+                 ["Electric Garden", 237], ["Hum", 182], ["Wind-Up Bird", 253]]
+    },
+    {
+      "id": "orbitclub", "name": "Orbit Club", "artist": "djpolaris", "released": "2026-07-24",
+      "style": "orbit", "colors": ["#7f5af0", "#2cb67d", "#16161a", "#fffffe"], "font": "Futura-Medium",
+      "tracks": [["Liftoff", 245], ["Orbit Club", 318], ["Zero Gravity Disco", 296], ["Moonwalk Protocol", 332],
+                 ["Space Station Romance", 287], ["Escape Velocity", 304], ["Re-Entry", 271], ["Afterparty on Mars", 349]]
+    },
+    {
+      "id": "satellitehearts", "name": "Satellite Hearts", "artist": "djpolaris", "released": "2024-12-06",
+      "style": "grid", "colors": ["#ff2e63", "#08d9d6", "#252a34", "#eaeaea", "#7f5af0"], "font": "Menlo-Bold",
+      "tracks": [["Satellite Hearts", 283], ["Signal Lost", 261], ["Telemetry", 302], ["Ground Control", 276],
+                 ["Low Orbit", 294], ["Transmission", 317]]
+    }
+  ],
+  "playlists": [
+    {
+      "id": "sundaycoffee", "name": "Sunday Morning Coffee", "description": "Warm, slow and a little sleepy.",
+      "style": "playlist", "colors": ["#f6d365", "#fda085"],
+      "tracks": ["paperlanterns:1", "smallhours:2", "bluehoursessions:1", "mothlight:2", "latetrains:3", "paperlanterns:3",
+                 "softmachines:6", "smallhours:5", "bluehoursessions:5", "mothlight:9"]
+    },
+    {
+      "id": "deepfocus", "name": "Deep Focus", "description": "Heads down, headphones on.",
+      "style": "playlist", "colors": ["#43cea2", "#185a9d"],
+      "tracks": ["nightswim:6", "orbitclub:5", "mothlight:3", "satellitehearts:3", "nightswim:4", "softmachines:3",
+                 "orbitclub:7", "satellitehearts:5"]
+    },
+    {
+      "id": "roadtrip", "name": "Road Trip Anthems", "description": "Windows down. Volume up.",
+      "style": "playlist", "colors": ["#ff512f", "#dd2476"],
+      "tracks": ["afterglowavenue:1", "loudweather:2", "afterglowavenue:7", "basementtapes2:2", "orbitclub:3",
+                 "loudweather:6", "afterglowavenue:8", "softmachines:1", "loudweather:1"]
+    },
+    {
+      "id": "latenightdrive", "name": "Late Night Drive", "description": "City lights and empty roads.",
+      "style": "playlist", "colors": ["#8e2de2", "#4a00e0"],
+      "tracks": ["afterglowavenue:4", "nightswim:5", "bluehoursessions:7", "orbitclub:2", "afterglowavenue:2",
+                 "latetrains:2", "satellitehearts:1", "nightswim:1"]
+    }
+  ],
+  "liked": ["afterglowavenue:2", "afterglowavenue:4", "paperlanterns:1", "loudweather:2", "bluehoursessions:4",
+            "mothlight:1", "orbitclub:3", "nightswim:5", "smallhours:2", "satellitehearts:1", "softmachines:2",
+            "latetrains:2"],
+  "home": [
+    { "title": "Jump back in", "items": ["album:afterglowavenue", "album:paperlanterns", "playlist:latenightdrive",
+                                          "album:orbitclub", "album:bluehoursessions", "album:mothlight"] },
+    { "title": "Your playlists", "items": ["playlist:sundaycoffee", "playlist:deepfocus", "playlist:roadtrip",
+                                            "playlist:latenightdrive"] },
+    { "title": "Artists you love", "items": ["artist:neonharbor", "artist:maravale", "artist:kofiamari",
+                                              "artist:juniperowls", "artist:djpolaris", "artist:velvetstatic"] },
+    { "title": "New for you", "items": ["album:satellitehearts", "album:loudweather", "album:softmachines",
+                                         "album:basementtapes2", "album:nightswim", "album:latetrains"] }
+  ],
+  "nowPlaying": { "track": "afterglowavenue:2", "positionMs": 97000, "context": "album:afterglowavenue" },
+  "devices": [
+    { "id": "demo-this-mac", "name": "Spotifly", "type": "Computer", "volumePercent": 62, "thisMac": true },
+    { "id": "demo-living-room", "name": "Living Room", "type": "Speaker", "volumePercent": 40 },
+    { "id": "demo-kitchen", "name": "Kitchen", "type": "Speaker", "volumePercent": 35 },
+    { "id": "demo-phone", "name": "Alex’s iPhone", "type": "Smartphone", "volumePercent": 80 }
+  ]
+}
