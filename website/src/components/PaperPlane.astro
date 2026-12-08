@@ -1,0 +1,51 @@
+---
+// The hero's paper plane, from the app icon, with its dotted trail of notes. Drawn in its end state:
+// motion.ts flies it in along #trail, draws the trail through #trail-reveal, and pops the notes.
+---
+<svg
+  class="pointer-events-none absolute top-0 left-1/2 hidden w-[1440px] max-w-none -translate-x-1/2 overflow-visible lg:block"
+  viewBox="0 0 1440 360"
+  aria-hidden="true"
+>
+  <defs>
+    <mask id="trail-mask" maskUnits="userSpaceOnUse" x="-40" y="0" width="1500" height="380">
+      <path id="trail-reveal" d="M-20 360 C 90 350, 120 220, 190 150 S 360 40, 600 30 S 1080 90, 1290 40" fill="none" stroke="#fff" stroke-width="12"></path>
+    </mask>
+  </defs>
+  <path
+    id="trail"
+    d="M-20 360 C 90 350, 120 220, 190 150 S 360 40, 600 30 S 1080 90, 1290 40"
+    fill="none"
+    stroke="#7CF0A6"
+    stroke-width="2.5"
+    stroke-dasharray="2 12"
+    stroke-linecap="round"
+    opacity="0.7"
+    mask="url(#trail-mask)"></path>
+  <g fill="#7CF0A6" opacity="0.85">
+    <g transform="translate(112 270)">
+      <g class="note"><ellipse cx="0" cy="14" rx="7" ry="5.5"></ellipse><rect x="5" y="-8" width="2.6" height="22"></rect></g>
+    </g>
+    <g transform="translate(206 112) rotate(-14)">
+      <g class="note">
+        <ellipse cx="0" cy="14" rx="7" ry="5.5"></ellipse><ellipse cx="22" cy="10" rx="7" ry="5.5"></ellipse>
+        <rect x="5" y="-8" width="2.6" height="22"></rect><rect x="27" y="-12" width="2.6" height="22"></rect>
+        <path d="M5 -8 L29.6 -12 L29.6 -6 L5 -2Z"></path>
+      </g>
+    </g>
+    <g transform="translate(470 22)">
+      <g class="note"><ellipse cx="0" cy="14" rx="7" ry="5.5"></ellipse><rect x="5" y="-8" width="2.6" height="22"></rect></g>
+    </g>
+    <g transform="translate(960 44) rotate(8)">
+      <g class="note">
+        <ellipse cx="0" cy="14" rx="7" ry="5.5"></ellipse><rect x="5" y="-8" width="2.6" height="22"></rect>
+        <path d="M7.6 -8 q10 4 6 14 q-1 -8 -6 -8z"></path>
+      </g>
+    </g>
+  </g>
+  <g id="plane" transform="translate(1290 40) rotate(-13)">
+    <path d="M0 0 L-86 -26 L-60 6 Z" fill="#F4FBF7"></path>
+    <path d="M0 0 L-60 6 L-50 30 Z" fill="#CFE9DD"></path>
+    <path d="M-60 6 L-50 30 L-44 12 Z" fill="#9CC9B6"></path>
+  </g>
+</svg>

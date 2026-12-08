@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **A new README**: a hero with the icon, the download and the `brew` line, light and dark screenshots of the demo library, why Spotifly, a five-minute setup, the shortcuts and an FAQ. The screenshots replace those of a real library.
+- **A new website, at [spotifly.saltybytes.de](https://spotifly.saltybytes.de)**, which replaces the one-page site on `ralph.github.io/Spotifly`. Astro, Tailwind CSS and GSAP in `website/`: the paper plane from the icon flies in over the headline, the demo library's covers slide past, the feature tiles act out their features, and a gallery tours six screens. Everything is drawn in its final state, so the page is complete without JavaScript and still with Reduce Motion. `.github/workflows/website.yml` builds it for every PR and publishes it to `gh-pages` from main. Plan: `plans/done/product-website.md`.
 
 ## [2.0.2] - 2026-12-07
 
