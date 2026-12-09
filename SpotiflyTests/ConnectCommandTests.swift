@@ -27,9 +27,8 @@ private func fields(_ command: ConnectCommand) throws -> [String: Any] {
 /// How a play request is carried, which is where the Web API was more forgiving.
 ///
 /// `/me/player/play` took a bare `uris` array; connect-state plays **contexts**, so a single
-/// track has to be sent as a context with a `skip_to` naming it, and a bare list of tracks as
-/// an inline context with its own `pages`. Sending a track uri as a plain context plays the
-/// first track of whatever Spotify resolves it to instead.
+/// track has to be sent as a context with a `skip_to` naming it. Sending a track uri as a plain
+/// context plays the first track of whatever Spotify resolves it to instead.
 struct ConnectPlayCommandTests {
     @Test func `a track is a context plus a skip_to naming it`() throws {
         let command = try fields(.play(uri: "spotify:track:t1"))
@@ -77,27 +76,12 @@ struct ConnectPlayCommandTests {
     }
 
     @Test func `every play carries a play origin and options`() throws {
-        for command in [ConnectCommand.play(uri: "spotify:album:a1"), .play(trackUris: ["spotify:track:t1"])] {
+        for command in [ConnectCommand.play(uri: "spotify:album:a1"), .play(uri: "spotify:track:t1")] {
             let sent = try fields(command)
             let origin = try #require(sent["play_origin"] as? [String: Any])
             #expect(origin["feature_identifier"] as? String == "spotifly")
             #expect(sent["options"] is [String: Any])
         }
-    }
-
-    @Test func `an inline list carries no uri or url`() throws {
-        let context = try #require(fields(.play(trackUris: ["spotify:track:t1"]))["context"] as? [String: Any])
-
-        #expect(context["uri"] == nil)
-        #expect(context["url"] == nil)
-    }
-
-    @Test func `a bare track list becomes an inline context`() throws {
-        let json = try encoded(.play(trackUris: ["spotify:track:t1", "spotify:track:t2"]))
-
-        #expect(json.contains("\"pages\""))
-        #expect(json.contains("spotify:track:t1"))
-        #expect(json.contains("spotify:track:t2"))
     }
 }
 

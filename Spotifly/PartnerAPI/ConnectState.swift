@@ -57,17 +57,10 @@ nonisolated struct ConnectCommand: Encodable, Sendable {
     ///
     /// **This endpoint plays contexts, not tracks**, which is the one place the Web API was
     /// more forgiving: `/me/player/play` took a bare `uris` array. Here a single track is sent
-    /// as a context with a `skip_to`, and an arbitrary list of tracks as an *inline* context —
-    /// `pages[].tracks[]` — since there is no album or playlist to name.
+    /// as a context with a `skip_to`. A list with no context of its own cannot be played: sent
+    /// inline, as `pages[].tracks[]` without a uri, Soloist becomes active and stops without
+    /// playing anything (2026-12-09, issue 242).
     struct Context: Encodable, Sendable {
-        struct Track: Encodable, Sendable {
-            let uri: String
-        }
-
-        struct Page: Encodable, Sendable {
-            let tracks: [Track]
-        }
-
         struct SkipTo: Encodable, Sendable {
             var trackUri: String?
             var trackIndex: Int?
@@ -86,11 +79,8 @@ nonisolated struct ConnectCommand: Encodable, Sendable {
             }
         }
 
-        /// Nil for an inline list: librespot resolves `"uri": ""` as a context, and plays the
-        /// pages only without a uri.
-        let uri: String?
-        let url: String?
-        var pages: [Page]?
+        let uri: String
+        let url: String
         let options: Options?
 
         /// A context uri (album, playlist, artist) plays from its start, or from the track
@@ -105,7 +95,6 @@ nonisolated struct ConnectCommand: Encodable, Sendable {
         init(uri: String, trackIndex: Int? = nil, trackUri: String? = nil) {
             self.uri = uri
             url = "context://\(uri)"
-            pages = nil
 
             if uri.hasPrefix("spotify:track:") {
                 options = Options(skipTo: SkipTo(trackUri: uri))
@@ -114,14 +103,6 @@ nonisolated struct ConnectCommand: Encodable, Sendable {
             } else {
                 options = nil
             }
-        }
-
-        /// A list of tracks with no context of their own, carried inline.
-        init(trackUris: [String]) {
-            uri = nil
-            url = nil
-            pages = [Page(tracks: trackUris.map { Track(uri: $0) })]
-            options = nil
         }
     }
 
@@ -229,11 +210,6 @@ nonisolated struct ConnectCommand: Encodable, Sendable {
 
     static func play(uri: String, trackIndex: Int? = nil, trackUri: String? = nil) -> ConnectCommand {
         ConnectCommand(endpoint: .play, context: Context(uri: uri, trackIndex: trackIndex, trackUri: trackUri))
-    }
-
-    /// Plays a bare list of tracks, which this endpoint can only do as an inline context.
-    static func play(trackUris: [String]) -> ConnectCommand {
-        ConnectCommand(endpoint: .play, context: Context(trackUris: trackUris))
     }
 
     /// Queues one track on the device that is playing.

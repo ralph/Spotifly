@@ -161,7 +161,7 @@ struct StartpageView: View {
                 ForEach(tracks.enumerated(), id: \.element.id) { index, track in
                     TopTrackRow(rank: index + 1, track: track)
                         .onTapGesture(count: 2) {
-                            play(tracks, from: index)
+                            play(track)
                         }
                 }
             }
@@ -169,15 +169,16 @@ struct StartpageView: View {
         }
     }
 
-    /// Plays the top tracks as a list, from the one double-clicked. One Spotify will not play
-    /// starts nothing, as in every list.
-    private func play(_ tracks: [Track], from index: Int) {
-        if let message = tracks[index].unplayableMessage {
+    /// Plays the track double-clicked, and Soloist's autoplay goes on after it, as search does.
+    /// The top tracks are no context Spotify can name, and Soloist plays nothing of a list sent
+    /// without one (issue 242). One Spotify will not play starts nothing, as in every list.
+    private func play(_ track: Track) {
+        if let message = track.unplayableMessage {
             playbackViewModel.errorMessage = message
             return
         }
         Task {
-            await playbackViewModel.playTracks(tracks[index...].map(\.uri))
+            await playbackViewModel.play(uri: track.uri)
         }
     }
 
