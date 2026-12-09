@@ -1,0 +1,42 @@
+---
+// "Made with ❤️ by Salty Bytes", linking to www.saltybytes.de, the company that makes this app. The mark after the
+// name is the Salty Bytes logo's byte (8 yellow grains, 2 × 4); it is decorative, so the link text stays "Salty
+// Bytes". The link takes the colour of the text around it, so it fits any footer.
+interface Props {
+  lang?: 'de' | 'en';
+  class?: string;
+}
+
+const { lang = 'en', class: className } = Astro.props;
+const words = lang === 'de' ? ['Gemacht mit', 'Liebe', 'von'] : ['Made with', 'love', 'by'];
+const grains = Array.from({ length: 8 }, (_, k) => [(k % 2) * 155, Math.floor(k / 2) * 155]);
+---
+
+<!-- One line on purpose: Astro drops the spaces between an expression and a tag at a line break. -->
+<p class:list={['made-by', className]}>
+  {words[0]} <span role="img" aria-label={words[1]}>❤️</span> {words[2]} <a href="https://www.saltybytes.de">Salty&nbsp;Bytes<svg aria-hidden="true" viewBox="0 0 275 585">{grains.map(([x, y]) => <rect x={x} y={y} width="120" height="120" />)}</svg></a>
+</p>
+
+<style>
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    white-space: nowrap;
+  }
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+  svg {
+    display: inline-block;
+    width: auto;
+    height: 0.8em;
+    margin-left: 0.3em;
+    fill: #f0a21e;
+  }
+  @media (prefers-color-scheme: dark) {
+    svg {
+      fill: #ffc23a;
+    }
+  }
+</style>
