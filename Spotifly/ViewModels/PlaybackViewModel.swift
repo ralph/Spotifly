@@ -455,12 +455,6 @@ final class PlaybackViewModel {
         setShuffle(true)
     }
 
-    func playTracks(_ trackUris: [String]) async {
-        // The one caller disables its button on an empty list, so this only guards `[0]`.
-        guard !trackUris.isEmpty else { return }
-        await start(.play(trackUris: trackUris))
-    }
-
     /// Starts song radio: the track's radio playlist, played wherever `play` plays, as Spotify's
     /// web player does. Its first song is the track; the `spotify:station:track:` context
     /// played before started on Soloist with another one (2026-12-06).

@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A new README**: a hero with the icon, the download and the `brew` line, light and dark screenshots of the demo library, why Spotifly, a five-minute setup, the shortcuts and an FAQ. The screenshots replace those of a real library.
 - **A new website, at [spotifly.saltybytes.de](https://spotifly.saltybytes.de)**, which replaces the one-page site on `ralph.github.io/Spotifly`. Astro, Tailwind CSS and GSAP in `website/`: the paper plane from the icon flies in over the headline, the demo library's covers slide past, the feature tiles act out their features, and a gallery tours six screens. Everything is drawn in its final state, so the page is complete without JavaScript and still with Reduce Motion. `.github/workflows/website.yml` builds it for every PR and publishes it to `gh-pages` from main. Plan: `plans/done/product-website.md`.
 
+### Fixed
+- **A double-click on one of the start page's top tracks plays that song** (issue 242). The top tracks were sent to Soloist as a list with no context, carried inline, and Soloist became active and stopped without playing anything; the reporter heard a different song. The row now plays the track itself, as search does since 2.0.1, and Soloist's autoplay goes on after it. `PlaybackViewModel.playTracks` and the inline context (`ConnectCommand.play(trackUris:)`) go with it: the top tracks were their last sender.
+
 ## [2.0.2] - 2026-12-07
 
 ### Added
