@@ -11,6 +11,7 @@ import icon from '../../../images/icon.png';
 import nowPlaying from '../../../images/screenshots/nowplaying-dark.webp';
 import playingOn from '../../../images/screenshots/playingon-dark.webp';
 import miniplayer from '../../../images/screenshots/miniplayer-dark.webp';
+import MadeBy from '../components/MadeBy.astro';
 
 const covers = import.meta.glob<{ default: ImageMetadata }>('../../../demo/covers/*.jpg', { eager: true });
 const cover = (id: string) => covers[`../../../demo/covers/${id}.jpg`].default;
@@ -336,6 +337,7 @@ const tileTitle = 'mt-[18px] text-[26px] leading-tight font-extrabold';
     </div>
     <div class="mx-auto mt-[clamp(72px,9vw,120px)] flex max-w-[1136px] flex-wrap justify-between gap-4 border-t border-ink/25 pt-7 text-left text-sm text-[#0A3A2C]">
       <p>Spotifly is not affiliated with Spotify. <a href={links.license} class="text-ink">MIT License</a>.</p>
+      <MadeBy />
       <p class="flex flex-wrap gap-6">
         <a href={links.repo} class="text-ink">GitHub</a>
         <a href={links.changelog} class="text-ink">What's new</a>
