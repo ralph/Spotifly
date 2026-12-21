@@ -187,15 +187,36 @@ users through the same registration since 0.14.2:
    the browser. The user signs in with the Spotify account they use in Spotifly.
 2. "Create app": any name and description. The sheet suggests "Spotifly search" and says that
    nothing is built and nobody else sees it.
-3. Redirect URI: the sheet shows it with a **Copy** button. A fixed loopback address, as
-   Spotifast uses `http://127.0.0.1:8989/login`: the dashboard needs the exact address, so the
-   port cannot be chosen at random as the keymaster grant does today.
+3. Redirect URI: the sheet shows `de.rvdh.spotifly://callback` with a **Copy** button. This
+   is the address users registered from January 2026 (`2385ca2`) until the single grant in
+   August 2026, and Spotify accepted it. The keymaster grant moved to a loopback address only
+   because the desktop client's id knows nothing else; a client id the user registers has no
+   such limit.
 4. Tick **Web API**, accept Spotify's terms, save.
 5. Paste the **Client ID**. The field accepts only 32 hex characters, and the sheet asks
    Spotify whether it knows the id before opening the browser, as Spotifast's
    `client_known` does, so a typo fails in the sheet, not on Spotify's page.
-6. **Sign in**: a PKCE grant for that client id in the browser, with the scope
-   `user-top-read`. Search needs no scope, only a token.
+6. **Sign in**: a PKCE grant for that client id in an `ASWebAuthenticationSession` with the
+   callback scheme `de.rvdh.spotifly`, as the app signed in before the single grant, and the
+   scope `user-top-read`. Search needs no scope, only a token.
+
+**Why the URL scheme and not a loopback address**, as Spotifast uses
+(`http://127.0.0.1:8989/login`): the dashboard needs the exact address, so a loopback redirect
+needs a fixed port and a local server, and another program on the Mac can hold that port. The
+session needs neither. It also catches the callback itself instead of handing it to Launch
+Services, so a Debug build beside the installed app should get its own callback (check this).
+The cost: the session uses Safari's cookies, so a user signed in to Spotify only in another
+browser signs in once more.
+
+**A rename changes this address.** The redirect URI contains the app's URL scheme, and
+`plans/open/rename-to-songfly.md` (local branch `rename/songfly`) changes the scheme with the
+name. After a rename every user who set up search would have to add the new address to their
+app in the dashboard, or search stops working for them with "Invalid redirect URI". A rename
+therefore has to do one of these:
+- keep `de.rvdh.spotifly` as the callback scheme of this session only. A callback the session
+  catches itself may not need the scheme in `Info.plist` at all; check that first;
+- or tell each user who set up search, once, to add the new address, with the same sheet and
+  its **Copy** button.
 
 **Errors the sheet explains in words**, from Spotifast's guide: "Invalid redirect URI" (the
 address differs, add it exactly), an unknown client id (copy it again), and an account that
@@ -213,9 +234,9 @@ client, as Spotifast does. The keymaster token never goes to `api.spotify.com`.
 **What it asks of the user**: Premium, which Soloist already needs, and about two minutes
 once. Nothing else in the app changes for them.
 
-Open before building: whether the dashboard accepts the app's chosen loopback port, and
-whether a fixed port can be taken by another app on the Mac. If it can, the sheet names the
-problem rather than failing silently.
+Open before building: whether the dashboard still accepts a custom-scheme redirect URI for a
+new app. It did until August 2026; Spotify has changed its rules for redirect URIs before. If it
+no longer does, fall back to a fixed loopback address as Spotifast does.
 
 ### Order of work
 
