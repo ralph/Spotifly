@@ -516,7 +516,7 @@ nonisolated struct SpclientAPI: Sendable {
     /// standing. Spotifast removes rows the same way.
     func removeFromPlaylist(id: String, uids: [String]) async throws {
         let current = try await playlistRows(id: id)
-        let indices = try current.indices(ofUids: uids).sorted(by: >)
+        let indices = try Set(current.indices(ofUids: uids)).sorted(by: >)
         try await changePlaylist(
             id: id,
             indices.map { PlaylistOp.removeRow(at: $0, uri: current.rows[$0].uri) },

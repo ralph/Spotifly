@@ -69,6 +69,17 @@ struct PlaylistRowTests {
         try expectMatch(change(toEnd), expected(#"{"kind":"MOV","mov":{"fromIndex":0,"length":1,"toIndex":4}}"#))
     }
 
+    /// A uid named twice is one row, removed once: a second removal at the same index would
+    /// take the row that moved up into it.
+    @Test func `a row named twice is removed once`() async throws {
+        let recorded = Recorder<URLRequest>()
+
+        try await playlist(recorded).removeFromPlaylist(id: "p", uids: ["7f100265e1897006", "7f100265e1897006"])
+
+        let row = #"{"kind":"REM","rem":{"fromIndex":1,"length":1,"items":[{"uri":"spotify:track:3n3Ppam7vgaVa1iaRUc9Lp"}]}}"#
+        try expectMatch(change(recorded), expected(row))
+    }
+
     /// A row that is gone is not guessed at: nothing is sent.
     @Test func `a row that is no longer there sends no change`() async {
         let recorded = Recorder<URLRequest>()
