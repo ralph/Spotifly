@@ -1,9 +1,9 @@
 # Move what spclient can serve off pathfinder
 
 Status: **Open**, planned on 2026-12-21, nothing built. The reads, the writes and track
-identity are measured (step 1 done, 2026-12-21). Search and top content have no spclient replacement: they
-stay on pathfinder, and when pathfinder refuses them the app guides the user to their own Web
-API app (Ralph, 2026-12-21).
+identity are measured (step 1 done, 2026-12-21). Search and top content have no spclient
+replacement: they stay on pathfinder, and when pathfinder refuses them the app guides the user
+to their own Web API app (Ralph, 2026-12-21).
 Components: `Spotifly/PartnerAPI/PartnerAPI.swift`, `Spotifly/PartnerAPI/PathfinderOperations.swift`,
 `Spotifly/PartnerAPI/Pathfinder*.swift`, `Spotifly/PartnerAPI/SpclientAPI.swift`,
 `Spotifly/PartnerAPI/SpclientEntities.swift`, `Spotifly/Store/Services/AlbumService.swift`,
