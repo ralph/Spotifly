@@ -20,25 +20,20 @@ private let measuredRows = """
   {"uri":"spotify:track:4uLU6hMCjMI75M1A2tKUQC","attributes":{"timestamp":"1797885919467","itemId":"lkZKDKkjsTk="}}]}}
 """
 
-/// A spclient that answers reads with `rows` and accepts every change, recording each request.
-private func playlistService(_ recorded: Recorder<URLRequest>, rows: String = measuredRows) -> SpclientAPI {
-    spclientAPI { request in
-        recorded.record(request)
-        return (Data((request.httpMethod == "GET" ? rows : "{}").utf8), httpResponse(200))
-    }
+private func playlist(_ recorded: Recorder<URLRequest>) -> SpclientAPI {
+    playlistRowsStub(rows: measuredRows, recording: recorded)
 }
 
-/// The body of the one change sent, as JSON.
-private func change(_ recorded: Recorder<URLRequest>) throws -> [String: Any] {
+/// The body of the one change sent.
+private func change(_ recorded: Recorder<URLRequest>) throws -> Data? {
     let posts = recorded.values.filter { $0.httpMethod == "POST" }
     try #require(posts.count == 1)
-    let body = try #require(posts[0].httpBody)
-    return try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+    return posts[0].httpBody
 }
 
-private func ops(_ change: [String: Any]) throws -> [[String: Any]] {
-    let deltas = try #require(change["deltas"] as? [[String: Any]])
-    return try #require(deltas.first?["ops"] as? [[String: Any]])
+/// A change to the test playlist with these ops, against the revision it answered.
+private func expected(_ ops: String) -> String {
+    #"{"baseRevision":"AAAAAwo/tMeFJcQgxwHBs+LLrv9sk8Wp","deltas":[{"ops":[\#(ops)],"info":{"source":{"client":"WEBPLAYER"}}}]}"#
 }
 
 struct PlaylistRowTests {
@@ -48,7 +43,7 @@ struct PlaylistRowTests {
         let rows = try JSONDecoder().decode(PlaylistRows.self, from: Data(measuredRows.utf8))
 
         #expect(rows.rows.map(\.uid) == ["ba54ede2bd85ae93", "7f100265e1897006", "0188745974915a48", "96464a0ca923b139"])
-        #expect(rows.index(ofUid: "96464a0ca923b139") == 3)
+        #expect(try rows.indices(ofUids: ["96464a0ca923b139", "ba54ede2bd85ae93"]) == [3, 0])
     }
 
     /// The second copy of A is removed and the first stays, highest index first, against the
@@ -57,36 +52,21 @@ struct PlaylistRowTests {
     @Test func `a removal names each row by index and song, against the revision`() async throws {
         let recorded = Recorder<URLRequest>()
 
-        try await playlistService(recorded).removeFromPlaylist(id: "p", uids: ["ba54ede2bd85ae93", "96464a0ca923b139"])
+        try await playlist(recorded).removeFromPlaylist(id: "p", uids: ["ba54ede2bd85ae93", "96464a0ca923b139"])
 
-        let change = try change(recorded)
-        #expect(change["baseRevision"] as? String == "AAAAAwo/tMeFJcQgxwHBs+LLrv9sk8Wp")
-        let removals = try ops(change).map { op in
-            let rem = op["rem"] as? [String: Any]
-            let items = rem?["items"] as? [[String: Any]]
-            return "\(op["kind"] ?? "") \(rem?["fromIndex"] ?? "") \(rem?["length"] ?? "") \(items?.first?["uri"] ?? "") \(rem?["itemsAsKey"] ?? "unset")"
-        }
-        #expect(removals == [
-            "REM 3 1 spotify:track:4uLU6hMCjMI75M1A2tKUQC unset",
-            "REM 0 1 spotify:track:4uLU6hMCjMI75M1A2tKUQC unset",
-        ])
+        let row = #"{"kind":"REM","rem":{"fromIndex":%d,"length":1,"items":[{"uri":"spotify:track:4uLU6hMCjMI75M1A2tKUQC"}]}}"#
+        try expectMatch(change(recorded), expected(String(format: row, 3) + "," + String(format: row, 0)))
     }
 
     /// A move goes before the row now at `toIndex`, and to the end as the length.
     @Test func `a move names the rows by index, the end as the length`() async throws {
         let before = Recorder<URLRequest>()
-        try await playlistService(before).moveInPlaylist(id: "p", uid: "96464a0ca923b139", beforeUid: "7f100265e1897006")
+        try await playlist(before).moveInPlaylist(id: "p", uid: "96464a0ca923b139", beforeUid: "7f100265e1897006")
         let toEnd = Recorder<URLRequest>()
-        try await playlistService(toEnd).moveInPlaylist(id: "p", uid: "ba54ede2bd85ae93", beforeUid: nil)
+        try await playlist(toEnd).moveInPlaylist(id: "p", uid: "ba54ede2bd85ae93", beforeUid: nil)
 
-        for (recorded, from, to) in [(before, 3, 1), (toEnd, 0, 4)] {
-            let change = try change(recorded)
-            #expect(change["baseRevision"] as? String == "AAAAAwo/tMeFJcQgxwHBs+LLrv9sk8Wp")
-            let move = try #require(ops(change).first?["mov"] as? [String: Any])
-            #expect(move["fromIndex"] as? Int == from)
-            #expect(move["length"] as? Int == 1)
-            #expect(move["toIndex"] as? Int == to)
-        }
+        try expectMatch(change(before), expected(#"{"kind":"MOV","mov":{"fromIndex":3,"length":1,"toIndex":1}}"#))
+        try expectMatch(change(toEnd), expected(#"{"kind":"MOV","mov":{"fromIndex":0,"length":1,"toIndex":4}}"#))
     }
 
     /// A row that is gone is not guessed at: nothing is sent.
@@ -94,34 +74,23 @@ struct PlaylistRowTests {
         let recorded = Recorder<URLRequest>()
 
         await #expect(throws: SpclientError.self) {
-            try await playlistService(recorded).removeFromPlaylist(id: "p", uids: ["ffffffffffffffff"])
+            try await playlist(recorded).removeFromPlaylist(id: "p", uids: ["ffffffffffffffff"])
         }
         #expect(recorded.values.allSatisfy { $0.httpMethod == "GET" })
     }
 
-    /// Adding puts the tracks at the end and needs no revision.
+    /// Adding puts the tracks at the end, needs no revision and reads nothing first.
     @Test func `an add appends without a revision`() async throws {
         let recorded = Recorder<URLRequest>()
 
-        try await playlistService(recorded).appendToPlaylist(id: "p", uris: ["spotify:track:t1"])
+        try await playlist(recorded).appendToPlaylist(id: "p", uris: ["spotify:track:t1"])
 
-        let change = try change(recorded)
-        #expect(change["baseRevision"] == nil)
-        let add = try #require(ops(change).first?["add"] as? [String: Any])
-        #expect(add["addLast"] as? Bool == true)
-        #expect(add["addFirst"] == nil)
+        let sent = try change(recorded)
+        let body = try String(decoding: #require(sent), as: UTF8.self)
+        #expect(body.contains(#""addLast":true"#))
+        #expect(!body.contains("addFirst"))
+        #expect(!body.contains("baseRevision"))
         #expect(recorded.values.count == 1)
-    }
-
-    /// The library keeps a playlist once, so its removal still names it as the key.
-    @Test func `a playlist leaves the library by key`() throws {
-        let encoded = try JSONEncoder().encode(PlaylistListChanges(.remove(uris: ["spotify:playlist:p"])))
-        let json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        let rem = try #require(ops(json).first?["rem"] as? [String: Any])
-
-        #expect(rem["itemsAsKey"] as? Bool == true)
-        #expect(rem["fromIndex"] == nil)
-        #expect(json["baseRevision"] == nil)
     }
 }
 

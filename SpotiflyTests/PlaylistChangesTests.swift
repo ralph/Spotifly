@@ -76,9 +76,7 @@ struct PlaylistChangeBodyTests {
 
     @Test func `renaming sends what the web client sends`() throws {
         let encoded = try JSONEncoder().encode(
-            PlaylistListChanges(
-                .attributes(name: "relink-test abc", description: "description abc"),
-            ),
+            PlaylistListChanges([.attributes(name: "relink-test abc", description: "description abc")]),
         )
 
         try expectMatch(encoded, Self.webClientRename)
@@ -86,9 +84,7 @@ struct PlaylistChangeBodyTests {
 
     @Test func `following sends what the web client sends`() throws {
         let encoded = try JSONEncoder().encode(
-            PlaylistListChanges(
-                .add(uris: ["spotify:playlist:25dIxWREnlY6a37FMj1sST"], addedAt: Self.followedAt),
-            ),
+            PlaylistListChanges([.add(uris: ["spotify:playlist:25dIxWREnlY6a37FMj1sST"], addedAt: Self.followedAt)]),
         )
 
         try expectMatch(encoded, Self.webClientFollow)
@@ -96,20 +92,20 @@ struct PlaylistChangeBodyTests {
 
     @Test func `deleting sends what the web client sends`() throws {
         let encoded = try JSONEncoder().encode(
-            PlaylistListChanges(.remove(uris: ["spotify:playlist:1k9WHPIpmwjS9aOj3EGaVM"])),
+            PlaylistListChanges([.remove(uris: ["spotify:playlist:1k9WHPIpmwjS9aOj3EGaVM"])]),
         )
 
         try expectMatch(encoded, Self.webClientDelete)
     }
 
     @Test func `setting the cover sends what the web client sends`() throws {
-        let encoded = try JSONEncoder().encode(PlaylistListChanges(.picture("q83vEjRWeJCrze8SNFZ4kKvN7xI=")))
+        let encoded = try JSONEncoder().encode(PlaylistListChanges([.picture("q83vEjRWeJCrze8SNFZ4kKvN7xI=")]))
 
         try expectMatch(encoded, Self.webClientCover)
     }
 
     @Test func `removing the cover sends what the web client sends`() throws {
-        let encoded = try JSONEncoder().encode(PlaylistListChanges(.removePicture))
+        let encoded = try JSONEncoder().encode(PlaylistListChanges([.removePicture]))
 
         try expectMatch(encoded, Self.webClientRemoveCover)
     }
@@ -118,20 +114,14 @@ struct PlaylistChangeBodyTests {
     /// playlist must not carry a description at all, or it would overwrite whatever is there
     /// with whatever the caller happened to pass — in the app's case, nothing.
     @Test func `a rename leaves the description out of the payload entirely`() throws {
-        let encoded = try JSONEncoder().encode(PlaylistListChanges(.attributes(
-            name: "just the name",
-            description: nil,
-        )))
+        let encoded = try JSONEncoder().encode(PlaylistListChanges([.attributes(name: "just the name", description: nil)]))
 
         #expect(!String(decoding: encoded, as: UTF8.self).contains("description"))
     }
 
     /// The mirror of it: editing the description must not blank the name.
     @Test func `a described playlist keeps its name out of the payload entirely`() throws {
-        let encoded = try JSONEncoder().encode(PlaylistListChanges(.attributes(
-            name: nil,
-            description: "just the text",
-        )))
+        let encoded = try JSONEncoder().encode(PlaylistListChanges([.attributes(name: nil, description: "just the text")]))
 
         #expect(!String(decoding: encoded, as: UTF8.self).contains("\"name\""))
     }
@@ -141,7 +131,7 @@ struct PlaylistChangeBodyTests {
     /// underneath us would delete something else.
     @Test func `a removal keys on the uri rather than a position`() throws {
         let encoded = try JSONEncoder().encode(
-            PlaylistListChanges(.remove(uris: ["spotify:playlist:1k9WHPIpmwjS9aOj3EGaVM"])),
+            PlaylistListChanges([.remove(uris: ["spotify:playlist:1k9WHPIpmwjS9aOj3EGaVM"])]),
         )
         let body = String(decoding: encoded, as: UTF8.self)
 
@@ -154,7 +144,7 @@ struct PlaylistChangeBodyTests {
     /// the natural Swift thing to do and would not match the client.
     @Test func `the added-at time is quoted, not a number`() throws {
         let encoded = try JSONEncoder().encode(
-            PlaylistListChanges(.add(uris: ["spotify:playlist:x"], addedAt: Self.followedAt)),
+            PlaylistListChanges([.add(uris: ["spotify:playlist:x"], addedAt: Self.followedAt)]),
         )
 
         #expect(String(decoding: encoded, as: UTF8.self).contains("\"timestamp\":\"1786645835061\""))

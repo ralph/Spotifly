@@ -516,7 +516,7 @@ nonisolated struct SpclientAPI: Sendable {
     /// standing. Spotifast removes rows the same way.
     func removeFromPlaylist(id: String, uids: [String]) async throws {
         let current = try await playlistRows(id: id)
-        let indices = try uids.map { try current.require(uid: $0) }.sorted(by: >)
+        let indices = try current.indices(ofUids: uids).sorted(by: >)
         try await changePlaylist(
             id: id,
             indices.map { PlaylistOp.removeRow(at: $0, uri: current.rows[$0].uri) },
@@ -527,8 +527,8 @@ nonisolated struct SpclientAPI: Sendable {
     /// Moves the row named by `uid` before the row named by `beforeUid`, or to the end.
     func moveInPlaylist(id: String, uid: String, beforeUid: String?) async throws {
         let current = try await playlistRows(id: id)
-        let from = try current.require(uid: uid)
-        let to = try beforeUid.map { try current.require(uid: $0) } ?? current.rows.count
+        let from = try current.indices(ofUids: [uid])[0]
+        let to = try beforeUid.map { try current.indices(ofUids: [$0])[0] } ?? current.rows.count
         try await changePlaylist(id: id, [.moveRow(at: from, to: to)], baseRevision: current.revision)
     }
 
@@ -541,8 +541,8 @@ nonisolated struct SpclientAPI: Sendable {
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let rows = try await decode(PlaylistRows.self, from: send(request, reading: true))
-        // A playlist holds at most 10,000 rows, and all of them are asked for. A partial list
-        // would put the wrong song at an index, which the service refuses anyway.
+        // Every row a playlist can hold is asked for. A partial list would put the wrong song at
+        // an index, which the service refuses anyway.
         guard rows.contents.truncated != true else {
             throw SpclientError.malformedResponse
         }
@@ -666,13 +666,13 @@ nonisolated struct SpclientAPI: Sendable {
     /// membership is an `ADD` or a `REM` against it rather than an endpoint of its own.
     ///
     /// Addressed by **username**, not display name: this is the account's own id, which
-    /// `profileAttributes` supplies. Nothing else in the app needs it, which is why the callers
-    /// pass it down rather than this type holding a profile.
+    /// `profileAttributes` supplies, and the callers pass it down. The collection writes read the
+    /// same id from the grant instead (`username`), which needs no profile request.
     private func changeRootlist(username: String, _ op: PlaylistOp) async throws {
         try await send(
             method: "POST",
             path: "playlist/v2/user/\(username)/rootlist/changes",
-            body: PlaylistListChanges(op),
+            body: PlaylistListChanges([op]),
         )
     }
 
@@ -685,7 +685,7 @@ nonisolated struct SpclientAPI: Sendable {
     /// No preflight and no `market`, unlike `get` below: these are not catalogue reads, and the
     /// probe established that a bare authorized request is accepted. Failure is reported by
     /// status code rather than in the body — `404 DEVICE_NOT_FOUND` when a command's target is
-    /// gone — so unlike the pathfinder mutations there is no 200-that-means-no to unpick.
+    /// gone — so there is no 200-that-means-no to unpick, as pathfinder's writes had.
     ///
     /// The response body is handed back for the callers that need it; the connect commands
     /// answer with an ack id nothing reads and discard it.
@@ -838,7 +838,7 @@ nonisolated enum SpotifyGID {
             guard carry == 0 else { return nil }
         }
 
-        return bytes.map { String(format: "%02x", $0) }.joined()
+        return Data(bytes).hexString
     }
 
     /// The inverse, for the gids spclient uses to *reference* entities.
@@ -880,5 +880,12 @@ nonisolated enum SpotifyGID {
         }
 
         return String(digits.reversed())
+    }
+}
+
+extension Data {
+    /// The bytes as lowercase hex: how spclient writes a gid, and how pathfinder writes a row id.
+    nonisolated var hexString: String {
+        map { String(format: "%02x", $0) }.joined()
     }
 }

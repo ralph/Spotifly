@@ -91,10 +91,7 @@ struct PlaylistAddReconciliationTests {
     /// The playlist service the write goes to: the seeded playlist's one row, whose `itemId`
     /// is `aaaa1111` in base64, and every change accepted.
     private func writes() -> SpclientAPI {
-        spclientAPI { request in
-            let rows = #"{"revision":"r1","contents":{"items":[{"uri":"spotify:track:t1","attributes":{"itemId":"qqoREQ=="}}]}}"#
-            return (Data((request.httpMethod == "GET" ? rows : "{}").utf8), httpResponse(200))
-        }
+        playlistRowsStub(rows: #"{"revision":"r1","contents":{"items":[{"uri":"spotify:track:t1","attributes":{"itemId":"qqoREQ=="}}]}}"#)
     }
 
     /// The add succeeded, so the row belongs there — but it carries a locally generated uid,

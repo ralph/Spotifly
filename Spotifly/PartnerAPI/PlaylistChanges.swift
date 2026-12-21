@@ -200,10 +200,6 @@ nonisolated struct PlaylistListChanges: Encodable, Sendable {
     /// improvement on one that has.
     static let client = "WEBPLAYER"
 
-    init(_ ops: PlaylistOp...) {
-        self.init(ops)
-    }
-
     init(_ ops: [PlaylistOp], baseRevision: String? = nil) {
         self.baseRevision = baseRevision
         deltas = [Delta(ops: ops, info: Info(source: Source(client: Self.client)))]
@@ -250,9 +246,7 @@ nonisolated struct PlaylistRows: Decodable, Sendable {
         /// the service's `itemId`, in hex where the service writes base64. `ulTt4r2FrpM=` is
         /// `ba54ede2bd85ae93` (measured 2026-12-21).
         var uid: String? {
-            attributes?.itemId
-                .flatMap { Data(base64Encoded: $0) }
-                .map { $0.map { String(format: "%02x", $0) }.joined() }
+            attributes?.itemId.flatMap { Data(base64Encoded: $0) }?.hexString
         }
     }
 
@@ -271,15 +265,18 @@ nonisolated struct PlaylistRows: Decodable, Sendable {
     /// The most rows a playlist can hold, and so the most a read asks for.
     static let maximum = 10000
 
-    func index(ofUid uid: String) -> Int? {
-        rows.firstIndex { $0.uid == uid }
-    }
-
-    /// The index of the row named by `uid`, which must still be in the playlist.
-    func require(uid: String) throws -> Int {
-        guard let index = index(ofUid: uid) else {
-            throw SpclientError.playlistChanged
+    /// The indices of the rows named by `uids`, in the same order. Each must still be in the
+    /// playlist; a row that is gone means the playlist changed since the app read it.
+    func indices(ofUids uids: [String]) throws -> [Int] {
+        var byUid: [String: Int] = [:]
+        for (index, row) in rows.enumerated() {
+            if let uid = row.uid, byUid[uid] == nil {
+                byUid[uid] = index
+            }
         }
-        return index
+        return try uids.map { uid in
+            guard let index = byUid[uid] else { throw SpclientError.playlistChanged }
+            return index
+        }
     }
 }
