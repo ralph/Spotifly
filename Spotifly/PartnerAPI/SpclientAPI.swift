@@ -598,7 +598,9 @@ nonisolated struct SpclientAPI: Sendable {
     }
 
     private func requireUsername() async throws -> String {
-        guard let username = await username() else {
+        // A grant can come without a username, which keymaster records as "" — an account
+        // the collection cannot be addressed by.
+        guard let username = await username(), !username.isEmpty else {
             throw SpclientError.accountUnknown
         }
         return username

@@ -143,10 +143,12 @@ struct LibraryCollectionTests {
         #expect(recorded.values.allSatisfy { $0.value(forHTTPHeaderField: "Content-Type") == LibraryCollection.format })
     }
 
-    /// The collection is addressed by the account, so nothing is sent before it is known.
-    @Test func `nothing is sent before the account is known`() async {
+    /// The collection is addressed by the account, so nothing is sent before it is known. A
+    /// grant without a username leaves it empty, which is no better.
+    @Test(arguments: [nil, ""])
+    func `nothing is sent before the account is known`(username: String?) async {
         let recorded = Recorder<URLRequest>()
-        let api = spclientAPI(username: nil) { request in
+        let api = spclientAPI(username: username) { request in
             recorded.record(request)
             return (Data(), httpResponse(200))
         }
