@@ -1,9 +1,9 @@
 # Move what spclient can serve off pathfinder
 
-Status: **Open**, planned on 2026-12-21, nothing built. The reads in the table under Solution
-were measured; the writes were not. Search and top content have no spclient replacement: they
-stay on pathfinder, and when pathfinder refuses them the app guides the user to their own Web
-API app (Ralph, 2026-12-21).
+Status: **Open**, planned on 2026-12-21, nothing built. The reads, the writes and track
+identity are measured (step 1 done, 2026-12-21). Search and top content have no spclient
+replacement: they stay on pathfinder, and when pathfinder refuses them the app guides the user
+to their own Web API app (Ralph, 2026-12-21).
 Components: `Spotifly/PartnerAPI/PartnerAPI.swift`, `Spotifly/PartnerAPI/PathfinderOperations.swift`,
 `Spotifly/PartnerAPI/Pathfinder*.swift`, `Spotifly/PartnerAPI/SpclientAPI.swift`,
 `Spotifly/PartnerAPI/SpclientEntities.swift`, `Spotifly/Store/Services/AlbumService.swift`,
@@ -89,11 +89,39 @@ Measured on 2026-12-21 with the Debug build of `rename/songfly`, under its own U
 
 The username these paths take is `KeymasterSession.username`, so nothing waits for the profile.
 
-Not measured, because they write: `collection/v2/write` for saving and removing,
-`collection/v2/contains` for `areEntitiesInLibrary` (a read, but sent as a POST, and
-Spotifast uses it), and the add, remove and move operations of
-`playlist/v2/playlist/{id}/changes`. The app already sends attribute changes to that path, and
-rootlist changes to `playlist/v2/user/{user}/rootlist/changes`.
+### The writes, measured
+
+Measured on 2026-12-21 with a Debug build of `main`, on a test playlist created for it and
+never added to the library (`spotify:playlist:4XvgXXoI69CKVp06OyQPQ5`, still in the account,
+not in the rootlist), and on one track not saved before (`0VjIjW4GlUZAMYd2vXMi3b`):
+
+| pathfinder today | spclient | answer |
+|---|---|---|
+| `addToPlaylist` | `POST playlist/v2/playlist/{id}/changes`, `ADD` with `addLast: true` | 200; a second `ADD` of the same uri adds a second row |
+| `moveItemsInPlaylist` | same path, `MOV` with `fromIndex`, `length`, `toIndex` | 200 with `baseRevision`; 400 without |
+| `removeFromPlaylist` | same path, `REM` with `fromIndex`, `length: 1` and the row's uri in `items` | 200 with `baseRevision`; removes that row only, not the other copy of the song |
+| — | `REM` naming another song than the row holds | 400, nothing removed |
+| `addToLibrary` | `POST collection/v2/write`, set `collection`, item with `added_at` in seconds | 200, empty body |
+| `removeFromLibrary` | same, item with `is_removed: true` | 200, empty body |
+| `areEntitiesInLibrary` | `POST collection/v2/contains`, set `collection`, items by uri | 200, one bool per uri; confirmed false, true after saving, false after removing |
+
+Three details decide whether a change is accepted:
+
+- **`baseRevision` goes at the top of `ListChanges`, beside `deltas`**, not inside a delta. Inside
+  a delta it is ignored and a `MOV` or `REM` gets 400. `ADD` needs none, which is why the
+  app's attribute changes work without it today. The revision is the one the playlist answered
+  last; read it again before a change if the app's copy may be old. Spotifast sends removals
+  the same way (`removal_changes` in `src/session_reads.rs`).
+- **A removal names the row by index and its song.** Without `itemsAsKey` it removes the rows
+  from `fromIndex`, and the service refuses it if the song at that index is not the one named.
+  So a playlist that changed under the app fails safely instead of losing the wrong row. With
+  `itemsAsKey` it would remove every copy of the song, which the app does not want.
+- **Rows have ids.** Every row carries `attributes.itemId`, base64. It is the same value
+  pathfinder calls `uid`, in hex: `ulTt4r2FrpM=` is `ba54ede2bd85ae93`. The app's rows can keep
+  their uid and convert it.
+
+The rootlist writes (`playlist/v2/user/{user}/rootlist/changes`) and the attribute changes were
+already on spclient before this measurement.
 
 ### What the move costs
 
@@ -108,12 +136,23 @@ rootlist changes to `playlist/v2/user/{user}/rootlist/changes`.
 - **Protobuf.** `collection/v2` speaks protobuf only. The app's own reader and writer in
   `SwiftLibrespot/Proto/Protobuf.swift`, which `PlaybackSettings.swift` already uses, is
   enough. Use a real response as the test fixture.
-- **Track identity.** This is the main risk. `CLAUDE.md` requires one id per track: the market
-  id. Search stays on pathfinder and returns market ids. spclient is id-faithful: it answers
-  with the id it was asked for. An album read through `metadata/4/album` may list a track by
-  its original gid, where search lists the same song by its substitute. Measure this with the
-  known pair from `CLAUDE.md` ("The Letter", `459GknUJgpky3io0y482bi` and
-  `7FcObTmCbQYyC8qzlTL2SE`) before moving the album page.
+- **Track identity: measured, no change.** `CLAUDE.md` requires one id per track: the market
+  id. Measured on 2026-12-21 with the known pair from `CLAUDE.md` ("The Letter", original
+  `459GknUJgpky3io0y482bi`, DE substitute `7FcObTmCbQYyC8qzlTL2SE`):
+
+  | request | answer |
+  |---|---|
+  | `metadata/4/track` for the original | the original, with `restriction` and the substitute under `alternative` |
+  | `metadata/4/track` for the substitute | the substitute, no restriction, on album `3daDaRtJ2vfqBLwMYEgRrn` |
+  | `metadata/4/album/0Pp0Rf05GuUQfeksQnVV0G`, the original's album | lists the original |
+  | `metadata/4/album/3daDaRtJ2vfqBLwMYEgRrn`, the substitute's album | lists the substitute |
+  | pathfinder `getAlbum` for each of the two albums | the same as spclient: each lists its own |
+  | pathfinder `searchTracks` | the substitute |
+
+  The two are separate albums of the same name, and each names its own recording, in spclient
+  and in pathfinder alike. So moving the album page to spclient changes no id the app shows
+  today. A track reached on the original's album is the original, as it is now. `alternative`
+  is there if the app ever wants to say which recording plays instead.
 - **Fields pathfinder has and spclient may not.** Check each view for what it reads: release
   dates in the shape `PathfinderReleaseDate` decodes, playability (spclient gives
   `isWithheld`, which `Track(spclient:id:)` already maps), owner names of playlists, and
@@ -127,8 +166,8 @@ query hashes. What could make it worse, and what catches it:
 
 - **Speed.** Hydrating ids costs requests pathfinder did not need. Measure the time to a full
   large playlist before and after. Batch through `extended-metadata` if it is slower.
-- **Track identity.** If spclient names a relinked track by another id than search, hearts and
-  removals miss. The first measurement decides whether the album page can move at all.
+- **Track identity.** Measured: spclient names every recording as pathfinder does, album by
+  album (see above). Nothing to catch here beyond the side-by-side check.
 - **Missing fields.** A row that loses an image or a date is a regression. The side-by-side
   check in Verification looks for it.
 - **Two sources instead of one.** Search stays on pathfinder, so its entities keep their own
@@ -247,9 +286,8 @@ loopback address as Spotifast does.
 
 ### Order of work
 
-1. **Measure what is still unmeasured**, before any code: the relinked pair through
-   `metadata/4/album` and `metadata/4/track`, and the writes on a test playlist and a test
-   track. Never with Ralph's real library entries without asking.
+1. **Measure what is still unmeasured.** Done on 2026-12-21: track identity and the writes,
+   in the tables above.
 2. **Library reads**: rootlist and `collection/v2/paging`. The rootlist also holds Spotify's
    playlist folders, which `plans/open/playlist-folder-hierarchy.md` wants. Check that before
    building it.
@@ -271,8 +309,7 @@ Per step, in a Debug build signed in with a real account:
   side for one album, one artist, one large playlist, Liked Songs and the library;
 - the debug log shows no pathfinder request for the moved operation, and every new request
   logs as `SpclientAPI` per `CLAUDE.md`;
-- for steps 1 and 3, a track saved from search lights its heart on the album page, with the
-  relinked pair;
+- for step 3, a track saved from search lights its heart on the album page it belongs to;
 - for writes, the collection service's Mercury push names the change, as in `CLAUDE.md`;
 - the unit tests decode recorded real responses, never invented ones.
 
