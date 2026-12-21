@@ -322,7 +322,14 @@ final class PlaylistService {
         playlistId: String,
         uids: [String],
     ) async throws {
-        try await spclientAPI.removeFromPlaylist(id: playlistId, uids: uids)
+        do {
+            try await spclientAPI.removeFromPlaylist(id: playlistId, uids: uids)
+        } catch SpclientError.playlistChanged {
+            // The rows on screen named a row that is gone, so they are out of date. Reloading
+            // lets a retry name rows that exist; a failed reload marks them stale itself.
+            try? await reloadPlaylistTracks(playlistId: playlistId)
+            throw SpclientError.playlistChanged
+        }
 
         for uid in uids {
             store.removePlaylistItem(uid: uid, playlistId: playlistId)

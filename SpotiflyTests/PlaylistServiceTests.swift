@@ -201,6 +201,20 @@ struct PlaylistAddReconciliationTests {
         #expect(store.playlists["p1"]?.tracksLoaded == false)
     }
 
+    /// A removal of a row another client already removed is refused before anything is sent.
+    /// The rows on screen are what named it, so they are reloaded: without that the playlist
+    /// stayed marked loaded and every retry named the same missing row.
+    @Test func `a removal of a row that is gone reloads the rows`() async {
+        let store = seededStore()
+        let service = PlaylistService(store: store, partnerAPI: reloads(500), spclientAPI: writes())
+
+        await #expect(throws: SpclientError.self) {
+            try await service.removePlaylistItems(playlistId: "p1", uids: ["bbbb2222"])
+        }
+
+        #expect(store.playlists["p1"]?.tracksLoaded == false)
+    }
+
     @Test func `an add is not marked stale when nothing failed`() async throws {
         let store = seededStore()
         let reload = Data("""
