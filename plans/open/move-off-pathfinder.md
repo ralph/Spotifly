@@ -234,9 +234,16 @@ client, as Spotifast does. The keymaster token never goes to `api.spotify.com`.
 **What it asks of the user**: Premium, which Soloist already needs, and about two minutes
 once. Nothing else in the app changes for them.
 
-Open before building: whether the dashboard still accepts a custom-scheme redirect URI for a
-new app. It did until August 2026; Spotify has changed its rules for redirect URIs before. If it
-no longer does, fall back to a fixed loopback address as Spotifast does.
+**What the dashboard shows today**, from Ralph's own app from the dashboard era ("Spotifly
+production", seen 2026-12-21): it is in the Personal tier, it still lists
+`de.rvdh.spotifly://callback` among its redirect URIs, beside Spotifast's
+`http://127.0.0.1:8989/login`, and its refresh tokens live **180 days**. So a user signs in
+again at least every half year, and the app must treat a refused refresh token as "set up
+search again", not as an error. That app can serve as the test app for this work.
+
+Open before building: whether the dashboard accepts a custom-scheme redirect URI for a *new*
+app. An existing app keeps the one it has. If a new app cannot add it, fall back to a fixed
+loopback address as Spotifast does.
 
 ### Order of work
 
