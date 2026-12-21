@@ -24,13 +24,16 @@ final class ArtistService {
     /// Every artist path now runs on the keymaster grant, which `PartnerAPI` holds itself, so
     /// this service no longer takes a Web API token.
     private let partnerAPI: PartnerAPI
+    private let spclientAPI: SpclientAPI
 
     init(
         store: AppStore,
         partnerAPI: PartnerAPI = PartnerAPI(),
+        spclientAPI: SpclientAPI = SpclientAPI(),
     ) {
         self.store = store
         self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
     }
 
     // MARK: - User Artists (Followed)
@@ -139,7 +142,7 @@ final class ArtistService {
     /// track or an album, with an artist uri. The Web API's separate `/me/following` endpoints
     /// are gone.
     func followArtist(artistId: String) async throws {
-        try await partnerAPI.addToLibrary(uris: ["spotify:artist:\(artistId)"])
+        try await spclientAPI.saveToLibrary(uris: ["spotify:artist:\(artistId)"])
 
         // Update store on success
         store.addArtistToUserLibrary(artistId)
@@ -147,7 +150,7 @@ final class ArtistService {
 
     /// Unfollow an artist (remove from followed artists)
     func unfollowArtist(artistId: String) async throws {
-        try await partnerAPI.removeFromLibrary(uris: ["spotify:artist:\(artistId)"])
+        try await spclientAPI.removeFromLibrary(uris: ["spotify:artist:\(artistId)"])
 
         // Update store on success
         store.removeArtistFromUserLibrary(artistId)

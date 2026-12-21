@@ -189,9 +189,13 @@ func partnerAPI(
 func spclientAPI(
     invalidateClientToken: @escaping @Sendable (String) async -> Void = SpotifyCredentials.invalidateShared,
     pause: @escaping SpotifyCredentials.Pause = { _ in },
+    username: String? = "ralph",
     transport: @escaping SpclientAPI.Transport,
 ) -> SpclientAPI {
-    SpclientAPI(credentials: spotifyCredentials(invalidateClientToken: invalidateClientToken, pause: pause, transport: transport))
+    SpclientAPI(
+        credentials: spotifyCredentials(invalidateClientToken: invalidateClientToken, pause: pause, transport: transport),
+        username: { username },
+    )
 }
 
 // MARK: - Request bodies

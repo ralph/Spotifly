@@ -12,8 +12,6 @@ nonisolated enum PartnerAPIError: Error, LocalizedError, Equatable {
     case persistedQueryNotFound(String)
     case graphQLErrors([String])
     case emptyPayload
-    /// A write Spotify answered with HTTP 200 and a failure `__typename`.
-    case mutationRejected(String, String)
     /// Spotify has no such album, artist or playlist for this account, and says so with HTTP
     /// 200 and a union whose `__typename` is `NotFound`. Measured on 2026-09-29: an album from
     /// another market and an id that never existed answer alike. Asking again gets the same
@@ -39,8 +37,6 @@ nonisolated enum PartnerAPIError: Error, LocalizedError, Equatable {
                 : "Spotify rejected the request (HTTP \(status)): \(detail)"
         case let .persistedQueryNotFound(operation):
             "Spotify no longer recognises the stored query for \(operation)"
-        case let .mutationRejected(operation, reason):
-            "Spotify rejected \(operation): \(reason)"
         case let .graphQLErrors(messages):
             messages.joined(separator: "; ")
         case .emptyPayload:
@@ -91,36 +87,6 @@ private nonisolated struct PathfinderErrorEnvelope: Decodable {
     }
 
     let errors: [Failure]?
-}
-
-/// What a pathfinder *write* answers with, on both the playlist and the library operations.
-///
-/// **A rejected mutation arrives as HTTP 200**, naming the failure in a `__typename` rather than
-/// in a status code — `{"addItemsToPlaylist":{"__typename":"NotFound"}}` for a playlist that does
-/// not exist. A client checking only the status would record the write as having happened and
-/// never roll back its optimistic update. So success is recognised by name, and anything else is
-/// a failure.
-nonisolated struct PathfinderMutationResult: Decodable, Sendable {
-    let typename: String?
-    let message: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case typename = "__typename"
-        case message
-    }
-
-    /// Nil when the mutation succeeded, otherwise what went wrong.
-    ///
-    /// Takes an optional because a response that named no result at all is itself a failure —
-    /// an absent payload is not a write that happened.
-    static func failure(_ result: Self?, unless successTypes: Set<String>) -> String? {
-        guard let result, let typename = result.typename else {
-            return "the response named no result"
-        }
-        guard !successTypes.contains(typename) else { return nil }
-
-        return result.message.map { "\(typename): \($0)" } ?? typename
-    }
 }
 
 /// An album, artist or playlist union: the entity, or what Spotify answered instead of it. See
@@ -294,38 +260,6 @@ nonisolated struct PartnerAPI: Sendable {
         }
     }
 
-    func addToPlaylist(
-        playlistId: String,
-        trackUris: [String],
-        position: PlaylistItemPosition = .bottom,
-    ) async throws {
-        try await mutate(.addToPlaylist, variables: PathfinderAddVariables(
-            playlistUri: "spotify:playlist:\(playlistId)",
-            playlistItemUris: trackUris,
-            newPosition: position,
-        ))
-    }
-
-    /// Removes the named **occurrences**, not every copy of a track.
-    func removeFromPlaylist(playlistId: String, uids: [String]) async throws {
-        try await mutate(.removeFromPlaylist, variables: PathfinderRemoveVariables(
-            playlistUri: "spotify:playlist:\(playlistId)",
-            uids: uids,
-        ))
-    }
-
-    func moveInPlaylist(
-        playlistId: String,
-        uids: [String],
-        position: PlaylistItemPosition,
-    ) async throws {
-        try await mutate(.moveItemsInPlaylist, variables: PathfinderMoveVariables(
-            playlistUri: "spotify:playlist:\(playlistId)",
-            uids: uids,
-            newPosition: position,
-        ))
-    }
-
     // MARK: - Library
 
     /// One page of the user's saved playlists.
@@ -398,44 +332,6 @@ nonisolated struct PartnerAPI: Sendable {
         return content
     }
 
-    /// Which of these are in the library, keyed by id.
-    ///
-    /// A uri the service does not answer for is **left out** rather than reported false, so a
-    /// truncated response leaves a track unresolved and asked about again instead of cached as
-    /// "not saved".
-    func entitiesInLibrary(uris: [String]) async throws -> [String: Bool] {
-        guard !uris.isEmpty else { return [:] }
-
-        let response: PathfinderLibraryMembershipResponse = try await query(
-            .areEntitiesInLibrary,
-            variables: PathfinderLibraryLookupVariables(uris: uris),
-        )
-
-        return response.statuses(for: uris)
-    }
-
-    /// Saves anything — a track, an album, an artist — by uri.
-    func addToLibrary(uris: [String]) async throws {
-        try await mutateLibrary(.addToLibrary, uris: uris)
-    }
-
-    func removeFromLibrary(uris: [String]) async throws {
-        try await mutateLibrary(.removeFromLibrary, uris: uris)
-    }
-
-    private func mutateLibrary(_ operation: PathfinderOperation, uris: [String]) async throws {
-        guard !uris.isEmpty else { return }
-
-        let response: PathfinderLibraryMutationResponse = try await query(
-            operation,
-            variables: PathfinderLibraryWriteVariables(libraryItemUris: uris),
-        )
-
-        if let failure = response.failure {
-            throw PartnerAPIError.mutationRejected(operation.name, failure)
-        }
-    }
-
     // MARK: - Home
 
     /// The listener's top tracks and artists over `range`, `limit` of each.
@@ -479,22 +375,6 @@ nonisolated struct PartnerAPI: Sendable {
         }
 
         return profile
-    }
-
-    /// Runs a mutation and throws unless the response says it happened.
-    ///
-    /// A rejected mutation arrives as HTTP 200 with a `__typename` naming the failure, so the
-    /// transport's status check cannot see it — without this, a failed write would look like a
-    /// successful one and the optimistic update would stand.
-    private func mutate(
-        _ operation: PathfinderOperation,
-        variables: some Encodable & Sendable,
-    ) async throws {
-        let response: PathfinderMutationResponse = try await query(operation, variables: variables)
-
-        if let failure = response.failure {
-            throw PartnerAPIError.mutationRejected(operation.name, failure)
-        }
     }
 
     // MARK: - Transport

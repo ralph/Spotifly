@@ -50,7 +50,7 @@ struct PassingFailureRetryTests {
         #expect(pauses.values == [.seconds(1)])
     }
 
-    @Test func `a failure that goes on is reported after the last retry, with growing pauses`() async throws {
+    @Test func `a failure that goes on is reported after the last retry, with growing pauses`() async {
         let attempts = Tally()
         let pauses = Recorder<Duration>()
         let api = partnerAPI(pause: { pauses.record($0) }, transport: transport([.success(500)], attempts: attempts))
@@ -75,7 +75,7 @@ struct PassingFailureRetryTests {
 
     /// A 404 answers the same every time. A 429 is a limit on the whole client, which asking
     /// again at once only adds to.
-    @Test func `an answer that would not change, or a rate limit, is not asked for again`() async throws {
+    @Test func `an answer that would not change, or a rate limit, is not asked for again`() async {
         for status in [404, 429] {
             let attempts = Tally()
             let api = partnerAPI(transport: transport([.success(status)], attempts: attempts))
@@ -88,7 +88,7 @@ struct PassingFailureRetryTests {
     }
 
     /// A timeout has already waited a minute; two more would keep the page waiting three.
-    @Test func `a request that timed out is not asked for again`() async throws {
+    @Test func `a request that timed out is not asked for again`() async {
         let attempts = Tally()
         let api = partnerAPI(transport: transport([.failure(URLError(.timedOut))], attempts: attempts))
 
@@ -99,7 +99,7 @@ struct PassingFailureRetryTests {
     }
 
     /// The network's return asks again, so failing at once shows the error at once.
-    @Test func `a request made with no network is not asked for again`() async throws {
+    @Test func `a request made with no network is not asked for again`() async {
         let attempts = Tally()
         let api = partnerAPI(transport: transport([.failure(URLError(.notConnectedToInternet))], attempts: attempts))
 
@@ -111,34 +111,34 @@ struct PassingFailureRetryTests {
 
     /// A write that failed may have happened, and must not happen twice: a save asked again
     /// could land after the remove that undid it.
-    @Test func `a playlist change or a library save is not asked for again`() async throws {
+    @Test func `a playlist change or a library save is not asked for again`() async {
         let playlist = Tally()
-        let changes = partnerAPI(transport: transport([.success(503)], attempts: playlist))
-        await #expect(throws: PartnerAPIError.self) {
-            try await changes.addToPlaylist(playlistId: "p", trackUris: ["spotify:track:t1"])
+        let changes = spclientAPI(transport: transport([.success(503)], attempts: playlist))
+        await #expect(throws: SpclientError.self) {
+            try await changes.appendToPlaylist(id: "p", uris: ["spotify:track:t1"])
         }
         #expect(playlist.count == 1)
 
         let library = Tally()
-        let saves = partnerAPI(transport: transport([.success(503)], attempts: library))
-        await #expect(throws: PartnerAPIError.self) {
-            try await saves.addToLibrary(uris: ["spotify:track:t1"])
+        let saves = spclientAPI(transport: transport([.success(503)], attempts: library))
+        await #expect(throws: SpclientError.self) {
+            try await saves.saveToLibrary(uris: ["spotify:track:t1"])
         }
         #expect(library.count == 1)
     }
 
     /// Every heart on screen asks on its own, and a failed check leaves the heart as it was.
-    @Test func `a check of what is in the library is not asked for again`() async throws {
+    @Test func `a check of what is in the library is not asked for again`() async {
         let attempts = Tally()
-        let api = partnerAPI(transport: transport([.success(503)], attempts: attempts))
+        let api = spclientAPI(transport: transport([.success(503)], attempts: attempts))
 
-        await #expect(throws: PartnerAPIError.self) {
-            _ = try await api.entitiesInLibrary(uris: ["spotify:track:t1"])
+        await #expect(throws: SpclientError.self) {
+            _ = try await api.libraryContains(uris: ["spotify:track:t1"])
         }
         #expect(attempts.count == 1)
     }
 
-    @Test func `spclient's reads are asked for again, and its writes are not`() async throws {
+    @Test func `spclient's reads are asked for again, and its writes are not`() async {
         let reads = Tally()
         let read = spclientAPI(transport: transport([.success(502)], attempts: reads))
         await #expect(throws: SpclientError.self) {

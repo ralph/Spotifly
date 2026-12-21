@@ -16,6 +16,7 @@ final class TrackService {
     /// The favorites reads and writes, which take no token: `PartnerAPI` runs on the keymaster
     /// grant and holds it itself.
     private let partnerAPI: PartnerAPI
+    private let spclientAPI: SpclientAPI
 
     /// Injectable for tests; production asks pathfinder which of a batch are in the library.
     private let favoriteStatusFetcher: (_ trackIds: [String]) async throws -> [String: Bool]
@@ -47,6 +48,7 @@ final class TrackService {
     init(
         store: AppStore,
         partnerAPI: PartnerAPI = PartnerAPI(),
+        spclientAPI: SpclientAPI = SpclientAPI(),
         favoriteStatusFetcher: ((_ trackIds: [String]) async throws -> [String: Bool])? = nil,
         metadataFetcher: @escaping (_ trackIds: [String]) async throws -> [String: Track] = { trackIds in
             try await SpclientAPI().trackEntities(ids: trackIds)
@@ -54,8 +56,9 @@ final class TrackService {
     ) {
         self.store = store
         self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
         self.favoriteStatusFetcher = favoriteStatusFetcher ?? { trackIds in
-            try await partnerAPI.entitiesInLibrary(uris: trackIds.map { "spotify:track:\($0)" })
+            try await spclientAPI.libraryContains(uris: trackIds.map { "spotify:track:\($0)" })
         }
         self.metadataFetcher = metadataFetcher
     }
@@ -165,9 +168,9 @@ final class TrackService {
         do {
             // Make API call
             if wasOriginallyFavorite {
-                try await partnerAPI.removeFromLibrary(uris: uris)
+                try await spclientAPI.removeFromLibrary(uris: uris)
             } else {
-                try await partnerAPI.addToLibrary(uris: uris)
+                try await spclientAPI.saveToLibrary(uris: uris)
             }
         } catch {
             // Rollback on failure
@@ -182,7 +185,7 @@ final class TrackService {
 
     // MARK: - Favorite Status Check
 
-    /// How many track ids one `entitiesInLibrary` request may carry.
+    /// how many track ids one `libraryContains` request may carry.
     private static let statusBatchSize = 50
 
     /// Resolve favorite status for any tracks we haven't checked yet.

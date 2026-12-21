@@ -128,64 +128,6 @@ nonisolated struct PathfinderPlaylistTrack: Decodable, Sendable {
     }
 }
 
-// MARK: - Mutations
-
-/// What a playlist mutation answers with. `PathfinderMutationResult` has the trap it shares with
-/// the library writes: the status code does not report success, so the `__typename` decides.
-///
-/// The three operations answer under three different fields, and only one is ever filled in.
-nonisolated struct PathfinderMutationResponse: Decodable, Sendable {
-    struct Payload: Decodable, Sendable {
-        let addItemsToPlaylist: PathfinderMutationResult?
-        let removeItemsFromPlaylist: PathfinderMutationResult?
-        let moveItemsInPlaylist: PathfinderMutationResult?
-
-        var result: PathfinderMutationResult? {
-            addItemsToPlaylist ?? removeItemsFromPlaylist ?? moveItemsInPlaylist
-        }
-    }
-
-    let data: Payload?
-
-    /// The names Spotify returns when the write actually happened, measured on 2026-08-13.
-    private static let successTypes: Set<String> = [
-        "AddItemsToPlaylistPayload",
-        "RemoveItemsFromPlaylistPayload",
-        "MoveItemsInPlaylistPayload",
-    ]
-
-    /// Nil when the mutation succeeded, otherwise what went wrong.
-    var failure: String? {
-        PathfinderMutationResult.failure(data?.result, unless: Self.successTypes)
-    }
-}
-
-/// Where an added or moved item lands.
-///
-/// `fromUid` is only read for `beforeUid`/`afterUid`; the service rejects those two without it,
-/// which is how the enum's members were established.
-nonisolated struct PlaylistItemPosition: Encodable, Sendable {
-    enum MoveType: String, Encodable, Sendable {
-        case bottom = "BOTTOM_OF_PLAYLIST"
-        case top = "TOP_OF_PLAYLIST"
-        case beforeUid = "BEFORE_UID"
-        case afterUid = "AFTER_UID"
-    }
-
-    var moveType: MoveType
-    var fromUid: String?
-
-    static let bottom = PlaylistItemPosition(moveType: .bottom)
-
-    static func before(uid: String) -> PlaylistItemPosition {
-        PlaylistItemPosition(moveType: .beforeUid, fromUid: uid)
-    }
-
-    static func after(uid: String) -> PlaylistItemPosition {
-        PlaylistItemPosition(moveType: .afterUid, fromUid: uid)
-    }
-}
-
 /// The variables `fetchPlaylist` takes.
 ///
 /// `enableWatchFeedEntrypoint` is required, not optional decoration: the stored query
@@ -196,21 +138,4 @@ nonisolated struct PathfinderPlaylistVariables: Encodable, Sendable {
     var offset: Int = 0
     var limit: Int = 300
     var enableWatchFeedEntrypoint: Bool = false
-}
-
-nonisolated struct PathfinderAddVariables: Encodable, Sendable {
-    var playlistUri: String
-    var playlistItemUris: [String]
-    var newPosition: PlaylistItemPosition
-}
-
-nonisolated struct PathfinderRemoveVariables: Encodable, Sendable {
-    var playlistUri: String
-    var uids: [String]
-}
-
-nonisolated struct PathfinderMoveVariables: Encodable, Sendable {
-    var playlistUri: String
-    var uids: [String]
-    var newPosition: PlaylistItemPosition
 }
