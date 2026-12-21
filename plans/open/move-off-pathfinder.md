@@ -1,12 +1,15 @@
 # Move what spclient can serve off pathfinder
 
 Status: **Open**, planned on 2026-12-21, nothing built. The reads in the table under Solution
-were measured; the writes were not. Search and top content have no spclient replacement.
+were measured; the writes were not. Search and top content have no spclient replacement: they
+stay on pathfinder, and when pathfinder refuses them the app guides the user to their own Web
+API app (Ralph, 2026-12-21).
 Components: `Spotifly/PartnerAPI/PartnerAPI.swift`, `Spotifly/PartnerAPI/PathfinderOperations.swift`,
 `Spotifly/PartnerAPI/Pathfinder*.swift`, `Spotifly/PartnerAPI/SpclientAPI.swift`,
 `Spotifly/PartnerAPI/SpclientEntities.swift`, `Spotifly/Store/Services/AlbumService.swift`,
 `ArtistService.swift`, `PlaylistService.swift`, `TrackService.swift`, `HomeService.swift`,
-`ProfileService.swift`, `SearchService.swift`
+`ProfileService.swift`, `SearchService.swift`; for the guided setup also `Spotifly/Views/SearchResultsView.swift`,
+`Spotifly/Views/PreferencesView.swift` and a new Web API client and grant in `Spotifly/Auth/`
 Found: 2026-12-21, measuring the rename to Songfly (`plans/open/rename-to-songfly.md` on the
 local branch `rename/songfly`, not merged)
 
@@ -18,8 +21,10 @@ Almost everything the app shows comes from pathfinder, Spotify's GraphQL API at
 uses for track metadata, playback and playlist attributes, accepts any name and serves albums,
 artists, playlists, the library, the profile and the recently played contexts. This plan moves
 those to spclient. Search and the top tracks and artists stay on pathfinder: spclient has no
-replacement for them. The only other source is the Web API with a client id each user
-registers. That source is described here as an option, not chosen.
+replacement for them. When pathfinder refuses them, the app explains that search needs the
+user's own app in Spotify's developer dashboard, walks them through registering it, and then
+searches through the Web API with its client id. Everyone pathfinder still answers sees no
+change. The app then works without pathfinder; search needs that one-time setup.
 
 ## Problem
 
@@ -114,13 +119,30 @@ rootlist changes to `playlist/v2/user/{user}/rootlist/changes`.
   `isWithheld`, which `Track(spclient:id:)` already maps), owner names of playlists, and
   artist images inside album and track rows.
 
+### Whether the move makes anything worse
+
+It should not, and each step ships only once it is shown not to. The goal is the same pages
+with the same items, from a source that does not depend on the app's name or on rotating
+query hashes. What could make it worse, and what catches it:
+
+- **Speed.** Hydrating ids costs requests pathfinder did not need. Measure the time to a full
+  large playlist before and after. Batch through `extended-metadata` if it is slower.
+- **Track identity.** If spclient names a relinked track by another id than search, hearts and
+  removals miss. The first measurement decides whether the album page can move at all.
+- **Missing fields.** A row that loses an image or a date is a regression. The side-by-side
+  check in Verification looks for it.
+- **Two sources instead of one.** Search stays on pathfinder, so its entities keep their own
+  initializers next to the spclient ones. That is code that stays, not a change users see.
+
 ### What stays without a spclient replacement
 
-Search, and the top tracks and artists of the start page. There are three ways to handle them:
+Search, and the top tracks and artists of the start page. Three ways were weighed. Ralph chose
+on 2026-12-21 to combine the first two: pathfinder first, and the Web API with the user's own
+client id once pathfinder refuses.
 
 **A. Keep pathfinder for them.** No change for users. While the app is called Spotifly, they
 work. If Spotify tightens its rule or the app is renamed, search and top content fail and
-everything else keeps working. This is the default of this plan.
+everything else keeps working.
 
 **B. The Web API with the user's own client id, as Spotifast does.** The user creates an app in
 Spotify's developer dashboard, with the redirect URI the app names and "Web API" ticked, and
@@ -137,13 +159,63 @@ documentation, read 2026-12-21, and Spotifast's code):
 - it brings back what `plans/done/single-grant-partner-api.md` removed: a second OAuth flow,
   a second token, and the guard against two grants for two different accounts. The keymaster
   token must never go to `api.spotify.com`, which answers it with 429.
-B can be optional: the app uses pathfinder while it answers and the Web API when the user has
-entered a client id. That keeps A's behaviour for everyone who does nothing.
+B is optional in the chosen design: the app uses pathfinder while it answers and the Web API
+when the user has entered a client id. That keeps A's behaviour for everyone who does nothing.
 
 **C. Business tier.** Since 2026-12-08 any registered business can apply, after a Know Your
 Business check, and one client id can then serve all users. Not realistic here: Spotify
 reviews the app against its Developer Policy, and the app plays through the desktop client's
 id and reads pathfinder, which a reviewed app may not.
+
+### The guided setup when pathfinder refuses
+
+**When it appears.** Only after pathfinder answers a search or top-content query with
+`403 Client/request not allowed`. Any other failure (offline, 5xx, a rotated hash) shows the
+error it shows today, because a Web API app would not fix it. A user pathfinder still answers
+never sees the setup, unless they open it themselves in Settings.
+
+**Where.** In the search view, in place of the results: one sentence on why ("Spotify no longer
+lets Spotifly search for you. With your own free registration at Spotify, it can."), and a
+button to set it up. On the start page, the top tracks and artists shelf shows the same
+sentence and button, smaller. Settings → General gets a "Search" row with the same setup, its
+state, and a button to remove it.
+
+**The steps**, in one sheet, modelled on Spotifast's sign-in screen, which has walked its
+users through the same registration since 0.14.2:
+
+1. "Open Spotify's developer dashboard" opens <https://developer.spotify.com/dashboard> in
+   the browser. The user signs in with the Spotify account they use in Spotifly.
+2. "Create app": any name and description. The sheet suggests "Spotifly search" and says that
+   nothing is built and nobody else sees it.
+3. Redirect URI: the sheet shows it with a **Copy** button. A fixed loopback address, as
+   Spotifast uses `http://127.0.0.1:8989/login`: the dashboard needs the exact address, so the
+   port cannot be chosen at random as the keymaster grant does today.
+4. Tick **Web API**, accept Spotify's terms, save.
+5. Paste the **Client ID**. The field accepts only 32 hex characters, and the sheet asks
+   Spotify whether it knows the id before opening the browser, as Spotifast's
+   `client_known` does, so a typo fails in the sheet, not on Spotify's page.
+6. **Sign in**: a PKCE grant for that client id in the browser, with the scope
+   `user-top-read`. Search needs no scope, only a token.
+
+**Errors the sheet explains in words**, from Spotifast's guide: "Invalid redirect URI" (the
+address differs, add it exactly), an unknown client id (copy it again), and an account that
+may not use the id (sign in with the account that registered it, which needs Premium). The
+grant must be for the account signed in to Spotifly; a grant for another account is refused,
+as `KeymasterSession` refuses one today.
+
+**After the setup.** The client id and the grant's tokens go to the keychain under a new
+`com.spotifly.*` service. Search runs `GET /v1/search?market=from_token`, ten results per type
+and request, more with `offset`, through a `Track(webAPI:)` initializer that ignores
+`linked_from` per `CLAUDE.md`. Top content runs `GET /v1/me/top/{tracks,artists}` with the
+time ranges the start page already offers. Rate limits (`429` with `Retry-After`) pause that
+client, as Spotifast does. The keymaster token never goes to `api.spotify.com`.
+
+**What it asks of the user**: Premium, which Soloist already needs, and about two minutes
+once. Nothing else in the app changes for them.
+
+Open before building: whether the dashboard accepts the app's chosen loopback port, and
+whether a fixed port can be taken by another app on the Mac. If it can, the sheet names the
+problem rather than failing silently.
 
 ### Order of work
 
@@ -156,7 +228,9 @@ id and reads pathfinder, which a reviewed app may not.
 3. **Album, artist and playlist pages**, one per PR, each behind its own measurement.
 4. **Writes**: library save and remove, saved state, playlist add, remove and move.
 5. **Profile and the recently played shelf.**
-6. **Decide A or B** for search and top content, with the results of steps 1 to 5 in hand.
+6. **The guided setup** for search and top content: the Web API client, its grant, the sheet,
+   and the switch on pathfinder's 403. It can come before steps 2 to 5, since it does not
+   depend on them.
 
 Each step removes its pathfinder operation, its persisted-query hash and its `Pathfinder*`
 decoding once nothing uses them.
@@ -173,6 +247,16 @@ Per step, in a Debug build signed in with a real account:
   relinked pair;
 - for writes, the collection service's Mercury push names the change, as in `CLAUDE.md`;
 - the unit tests decode recorded real responses, never invented ones.
+
+For the guided setup:
+
+- with pathfinder answering, no setup appears anywhere but in Settings;
+- with pathfinder refusing (a Debug build under another name), the search view offers the
+  setup, and after it the same search shows results through the Web API;
+- a mistyped client id, a missing redirect URI and a grant for another account each end in the
+  sheet's explanation, not in an empty page;
+- a track found through the Web API and saved shows its heart in the library and on its album
+  page.
 
 Once all steps are done, a build with another User-Agent shows every page except search and
 top content.
