@@ -148,7 +148,7 @@ final class AlbumService {
 
     /// Save an album to the user's library.
     ///
-    /// The same mutation that saves a track or follows an artist — only the uri prefix differs.
+    /// The same write that saves a track or follows an artist — only the uri differs.
     /// Kept as its own method anyway, because what happens *around* the call is per-kind: this
     /// one updates the album list, and the views calling it know nothing about uris.
     func saveAlbumToLibrary(albumId: String) async throws {

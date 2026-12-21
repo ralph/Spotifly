@@ -95,8 +95,8 @@ nonisolated struct PathfinderTimestamp: Decodable, Sendable {
 /// 121 of 609 rows sat at an index where it held another song. This playlist resolves in exactly
 /// the order `fetchPlaylistContents` pages it.
 ///
-/// Writes stay on `addToLibrary`/`removeFromLibrary`: the playlist is a view of the collection,
-/// not a playlist anyone edits.
+/// Writes go to the collection service (`SpclientAPI.saveToLibrary`): the playlist is a view of
+/// the collection, not a playlist anyone edits.
 nonisolated enum LikedSongs {
     static let uri = "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ"
 

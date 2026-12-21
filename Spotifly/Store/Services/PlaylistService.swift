@@ -342,7 +342,6 @@ final class PlaylistService {
         uid: String,
         beforeUid: String?,
     ) async throws {
-        // No `beforeUid` means the end of the list.
         try await spclientAPI.moveInPlaylist(id: playlistId, uid: uid, beforeUid: beforeUid)
 
         // Re-fetch to pick up the order the server actually applied

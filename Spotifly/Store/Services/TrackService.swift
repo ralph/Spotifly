@@ -13,12 +13,13 @@ import Foundation
 final class TrackService {
     private let store: AppStore
 
-    /// The favorites reads and writes, which take no token: `PartnerAPI` runs on the keymaster
-    /// grant and holds it itself.
+    /// Liked Songs, read as its playlist. Neither client takes a token: both run on the
+    /// keymaster grant and hold it themselves.
     private let partnerAPI: PartnerAPI
+    /// Saving, removing and checking favorites: the collection service.
     private let spclientAPI: SpclientAPI
 
-    /// Injectable for tests; production asks pathfinder which of a batch are in the library.
+    /// Injectable for tests; production asks the collection service which of a batch are in the library.
     private let favoriteStatusFetcher: (_ trackIds: [String]) async throws -> [String: Bool]
 
     /// The single metadata fetch path shared by queue hydration and current-track recovery.
@@ -185,7 +186,7 @@ final class TrackService {
 
     // MARK: - Favorite Status Check
 
-    /// how many track ids one `libraryContains` request may carry.
+    /// How many track ids one `libraryContains` request may carry.
     private static let statusBatchSize = 50
 
     /// Resolve favorite status for any tracks we haven't checked yet.

@@ -138,8 +138,8 @@ final class ArtistService {
 
     /// Follow an artist (add to followed artists).
     ///
-    /// Following *is* saving, as far as this API is concerned: the same mutation that saves a
-    /// track or an album, with an artist uri. The Web API's separate `/me/following` endpoints
+    /// Following *is* saving, as far as the collection service is concerned: the same write that
+    /// saves a track or an album, with an artist uri, which it keeps in its own set. The Web API's separate `/me/following` endpoints
     /// are gone.
     func followArtist(artistId: String) async throws {
         try await spclientAPI.saveToLibrary(uris: ["spotify:artist:\(artistId)"])
