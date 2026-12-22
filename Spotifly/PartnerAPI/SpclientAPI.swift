@@ -16,6 +16,8 @@ nonisolated enum SpclientError: Error, LocalizedError {
     /// A library write asked for before the profile loaded. The rootlist is addressed by the
     /// account's own username, so there is no way to name it yet.
     case accountUnknown
+    /// A row named by uid is no longer in the playlist, which changed since the app read it.
+    case playlistChanged
 
     var errorDescription: String? {
         switch self {
@@ -23,6 +25,8 @@ nonisolated enum SpclientError: Error, LocalizedError {
             "\(id) is not a Spotify id"
         case .accountUnknown:
             "Your account has not finished loading"
+        case .playlistChanged:
+            "The playlist changed elsewhere. Reload it and try again"
         case let .preflightRejected(status):
             "Spotify rejected the preflight (HTTP \(status))"
         case let .requestFailed(status, detail):
@@ -172,8 +176,19 @@ nonisolated struct SpclientAPI: Sendable {
 
     private let credentials: SpotifyCredentials
 
-    init(credentials: SpotifyCredentials = .live) {
+    /// The signed-in account's username, which the collection service is addressed by.
+    private let username: @Sendable () async -> String?
+
+    init(
+        credentials: SpotifyCredentials = .live,
+        username: @escaping @Sendable () async -> String? = signedInUsername,
+    ) {
         self.credentials = credentials
+        self.username = username
+    }
+
+    private static func signedInUsername() async -> String? {
+        await KeymasterSession.shared.username
     }
 
     /// Track metadata for a base62 id, the form the rest of the app uses.
@@ -474,12 +489,121 @@ nonisolated struct SpclientAPI: Sendable {
         name: String? = nil,
         description: String? = nil,
     ) async throws {
-        try await changePlaylist(id: id, .attributes(name: name, description: description))
+        try await changePlaylist(id: id, [.attributes(name: name, description: description)])
     }
 
-    /// One change to a playlist's own attributes.
-    private func changePlaylist(id: String, _ op: PlaylistOp) async throws {
-        try await send(method: "POST", path: "playlist/v2/playlist/\(id)/changes", body: PlaylistListChanges(op))
+    /// One change to a playlist, made against `baseRevision` where it names rows by position.
+    private func changePlaylist(id: String, _ ops: [PlaylistOp], baseRevision: String? = nil) async throws {
+        try await send(
+            method: "POST",
+            path: "playlist/v2/playlist/\(id)/changes",
+            body: PlaylistListChanges(ops, baseRevision: baseRevision),
+        )
+    }
+
+    // MARK: - Playlist rows
+
+    /// Adds tracks at the end of a playlist.
+    func appendToPlaylist(id: String, uris: [String]) async throws {
+        try await changePlaylist(id: id, [.append(uris: uris)])
+    }
+
+    /// Removes the rows named by uid, each exactly that row: another copy of the same song stays.
+    ///
+    /// The service removes by position, so the rows are read first. A removal names the song it
+    /// expects at its index, so a playlist that changed since is refused rather than edited
+    /// wrongly, and the removals go highest index first, so each leaves the next one's index
+    /// standing. Spotifast removes rows the same way.
+    func removeFromPlaylist(id: String, uids: [String]) async throws {
+        let current = try await playlistRows(id: id)
+        let indices = try Set(current.indices(ofUids: uids)).sorted(by: >)
+        try await changePlaylist(
+            id: id,
+            indices.map { PlaylistOp.removeRow(at: $0, uri: current.rows[$0].uri) },
+            baseRevision: current.revision,
+        )
+    }
+
+    /// Moves the row named by `uid` before the row named by `beforeUid`, or to the end.
+    func moveInPlaylist(id: String, uid: String, beforeUid: String?) async throws {
+        let current = try await playlistRows(id: id)
+        let from = try current.indices(ofUids: [uid])[0]
+        let to = try beforeUid.map { try current.indices(ofUids: [$0])[0] } ?? current.rows.count
+        try await changePlaylist(id: id, [.moveRow(at: from, to: to)], baseRevision: current.revision)
+    }
+
+    /// A playlist's revision and every row.
+    func playlistRows(id: String) async throws -> PlaylistRows {
+        var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
+            URLQueryItem(name: "decorate", value: "revision"),
+            URLQueryItem(name: "from", value: "0"),
+            URLQueryItem(name: "length", value: String(PlaylistRows.maximum)),
+        ]))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let rows = try await decode(PlaylistRows.self, from: send(request, reading: true))
+        // Every row a playlist can hold is asked for. A partial list would put the wrong song at
+        // an index, which the service refuses anyway.
+        guard rows.contents.truncated != true else {
+            throw SpclientError.malformedResponse
+        }
+        return rows
+    }
+
+    // MARK: - Library
+
+    /// Which of these tracks, albums and artists are in the library, keyed by id.
+    ///
+    /// A uri the service does not answer for is **left out** rather than reported false, so a
+    /// short answer leaves an entity unresolved and asked about again instead of cached as "not
+    /// saved".
+    func libraryContains(uris: [String]) async throws -> [String: Bool] {
+        let username = try await requireUsername()
+        var found: [String: Bool] = [:]
+        for (set, uris) in Dictionary(grouping: uris, by: LibraryCollection.set(of:)) {
+            let answer = try await send(
+                method: "POST",
+                path: "collection/v2/contains",
+                encoded: LibraryCollection.containsRequest(username: username, set: set, uris: uris),
+                format: LibraryCollection.format,
+            )
+            for (uri, isSaved) in zip(uris, LibraryCollection.found(in: answer)) {
+                if let id = SpotifyURI.id(from: uri) {
+                    found[id] = isSaved
+                }
+            }
+        }
+        return found
+    }
+
+    /// Saves tracks, albums and artists, by uri; following an artist is saving it.
+    func saveToLibrary(uris: [String]) async throws {
+        try await writeLibrary(uris: uris, removed: false)
+    }
+
+    func removeFromLibrary(uris: [String]) async throws {
+        try await writeLibrary(uris: uris, removed: true)
+    }
+
+    private func writeLibrary(uris: [String], removed: Bool) async throws {
+        let username = try await requireUsername()
+        let now = Date()
+        for (set, uris) in Dictionary(grouping: uris, by: LibraryCollection.set(of:)) {
+            try await send(
+                method: "POST",
+                path: "collection/v2/write",
+                encoded: LibraryCollection.writeRequest(username: username, set: set, uris: uris, removed: removed, at: now),
+                format: LibraryCollection.format,
+            )
+        }
+    }
+
+    private func requireUsername() async throws -> String {
+        // A grant can come without a username, which keymaster records as "" — an account
+        // the collection cannot be addressed by.
+        guard let username = await username(), !username.isEmpty else {
+            throw SpclientError.accountUnknown
+        }
+        return username
     }
 
     // MARK: - Playlist cover
@@ -501,12 +625,12 @@ nonisolated struct SpclientAPI: Sendable {
         let uploaded = try await decode(ImageUploadReply.self, from: send(upload))
 
         let registered = try await send(method: "POST", path: "playlist/v2/playlist/\(id)/register-image", body: uploaded)
-        try await changePlaylist(id: id, .picture(decode(RegisteredImage.self, from: registered).picture))
+        try await changePlaylist(id: id, [.picture(decode(RegisteredImage.self, from: registered).picture)])
     }
 
     /// Takes a playlist's cover away, as the web player's "Remove photo" does.
     func removePlaylistCover(id: String) async throws {
-        try await changePlaylist(id: id, .removePicture)
+        try await changePlaylist(id: id, [.removePicture])
     }
 
     /// `image-upload`'s answer, and `register-image`'s body: the token that names the upload.
@@ -544,13 +668,13 @@ nonisolated struct SpclientAPI: Sendable {
     /// membership is an `ADD` or a `REM` against it rather than an endpoint of its own.
     ///
     /// Addressed by **username**, not display name: this is the account's own id, which
-    /// `profileAttributes` supplies. Nothing else in the app needs it, which is why the callers
-    /// pass it down rather than this type holding a profile.
+    /// `profileAttributes` supplies, and the callers pass it down. The collection writes read the
+    /// same id from the grant instead (`username`), which needs no profile request.
     private func changeRootlist(username: String, _ op: PlaylistOp) async throws {
         try await send(
             method: "POST",
             path: "playlist/v2/user/\(username)/rootlist/changes",
-            body: PlaylistListChanges(op),
+            body: PlaylistListChanges([op]),
         )
     }
 
@@ -563,7 +687,7 @@ nonisolated struct SpclientAPI: Sendable {
     /// No preflight and no `market`, unlike `get` below: these are not catalogue reads, and the
     /// probe established that a bare authorized request is accepted. Failure is reported by
     /// status code rather than in the body — `404 DEVICE_NOT_FOUND` when a command's target is
-    /// gone — so unlike the pathfinder mutations there is no 200-that-means-no to unpick.
+    /// gone — so there is no 200-that-means-no to unpick, as pathfinder's writes had.
     ///
     /// The response body is handed back for the callers that need it; the connect commands
     /// answer with an ack id nothing reads and discard it.
@@ -716,7 +840,7 @@ nonisolated enum SpotifyGID {
             guard carry == 0 else { return nil }
         }
 
-        return bytes.map { String(format: "%02x", $0) }.joined()
+        return Data(bytes).hexString
     }
 
     /// The inverse, for the gids spclient uses to *reference* entities.
@@ -758,5 +882,12 @@ nonisolated enum SpotifyGID {
         }
 
         return String(digits.reversed())
+    }
+}
+
+extension Data {
+    /// The bytes as lowercase hex: how spclient writes a gid, and how pathfinder writes a row id.
+    nonisolated var hexString: String {
+        map { String(format: "%02x", $0) }.joined()
     }
 }

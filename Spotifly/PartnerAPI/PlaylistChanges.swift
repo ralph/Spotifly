@@ -2,7 +2,8 @@
 //  PlaylistChanges.swift
 //  Spotifly
 //
-//  Creating playlists, renaming them, and adding or removing them from the library.
+//  Creating playlists, renaming them, editing their rows, and adding or removing them from the
+//  library.
 //
 
 import Foundation
@@ -63,35 +64,55 @@ nonisolated struct PlaylistOp: Encodable, Sendable {
     }
 
     /// `Add`. `addFirst` puts a new or newly followed playlist at the top of the library, which
-    /// is where the web client puts it.
+    /// is where the web client puts it; `addLast` puts tracks at the end of a playlist, where
+    /// adding to a playlist has always put them.
     struct ItemAddition: Encodable, Sendable {
         var items: [Item]
-        var addFirst = true
+        var addFirst: Bool?
+        var addLast: Bool?
     }
 
-    /// `Rem`. `itemsAsKey` is what makes the removal name *what* to drop rather than *where*
-    /// it sits — without it the message means "remove `length` items from `fromIndex`", and a
-    /// library that shifted underneath us would delete the wrong playlist.
+    /// `Rem`, in two forms. With `itemsAsKey` the removal names *what* to drop rather than
+    /// *where* it sits, which is right for the library: a playlist is in it once. Without it the
+    /// message means "remove `length` items from `fromIndex`", and `items` names the songs found
+    /// there, which the service checks: a row that holds another song is refused with 400, so a
+    /// playlist that changed underneath fails rather than losing the wrong row. That is the form
+    /// for a playlist's rows, where one song can sit twice and `itemsAsKey` would drop every
+    /// copy (measured 2026-12-21).
     struct ItemRemoval: Encodable, Sendable {
+        var fromIndex: Int?
+        var length: Int?
         var items: [Item]
-        var itemsAsKey = true
+        var itemsAsKey: Bool?
+    }
+
+    /// `Mov`: `length` rows from `fromIndex` go before the row that sits at `toIndex` *before*
+    /// the move, or to the end when `toIndex` is the length (measured 2026-12-21: moving row 0
+    /// of three to `toIndex` 2 put it second, not last).
+    struct ItemMove: Encodable, Sendable {
+        var fromIndex: Int
+        var length: Int
+        var toIndex: Int
     }
 
     var kind: String
     var updateListAttributes: AttributeUpdate?
     var add: ItemAddition?
     var rem: ItemRemoval?
+    var mov: ItemMove?
 
     private init(
         kind: String,
         updateListAttributes: AttributeUpdate? = nil,
         add: ItemAddition? = nil,
         rem: ItemRemoval? = nil,
+        mov: ItemMove? = nil,
     ) {
         self.kind = kind
         self.updateListAttributes = updateListAttributes
         self.add = add
         self.rem = rem
+        self.mov = mov
     }
 
     static func attributes(name: String?, description: String?) -> PlaylistOp {
@@ -110,22 +131,37 @@ nonisolated struct PlaylistOp: Encodable, Sendable {
         PlaylistOp(kind: "UPDATE_LIST_ATTRIBUTES", updateListAttributes: AttributeUpdate(newAttributes: state))
     }
 
-    /// `addedAt` is injectable so a test can pin the encoded body; nothing else passes it.
+    /// Puts `uris` at the top of a list: a playlist into the library. `addedAt` is injectable so
+    /// a test can pin the encoded body; nothing else passes it.
     static func add(uris: [String], addedAt: Date = Date()) -> PlaylistOp {
+        PlaylistOp(kind: "ADD", add: ItemAddition(items: items(uris, addedAt: addedAt), addFirst: true))
+    }
+
+    /// Puts `uris` at the end of a list: tracks into a playlist.
+    static func append(uris: [String], addedAt: Date = Date()) -> PlaylistOp {
+        PlaylistOp(kind: "ADD", add: ItemAddition(items: items(uris, addedAt: addedAt), addLast: true))
+    }
+
+    private static func items(_ uris: [String], addedAt: Date) -> [Item] {
         // Rounded rather than truncated: a whole number of milliseconds is not exactly
         // representable as a Double, so truncation lands a millisecond early about half the time.
         let timestamp = String(Int64((addedAt.timeIntervalSince1970 * 1000).rounded()))
-
-        return PlaylistOp(
-            kind: "ADD",
-            add: ItemAddition(items: uris.map {
-                Item(uri: $0, attributes: ItemAttributes(timestamp: timestamp))
-            }),
-        )
+        return uris.map { Item(uri: $0, attributes: ItemAttributes(timestamp: timestamp)) }
     }
 
+    /// Drops `uris` wherever they sit: a playlist from the library.
     static func remove(uris: [String]) -> PlaylistOp {
-        PlaylistOp(kind: "REM", rem: ItemRemoval(items: uris.map { Item(uri: $0) }))
+        PlaylistOp(kind: "REM", rem: ItemRemoval(items: uris.map { Item(uri: $0) }, itemsAsKey: true))
+    }
+
+    /// Drops the one row at `index`, which must hold `uri`.
+    static func removeRow(at index: Int, uri: String) -> PlaylistOp {
+        PlaylistOp(kind: "REM", rem: ItemRemoval(fromIndex: index, length: 1, items: [Item(uri: uri)]))
+    }
+
+    /// Moves the row at `index` before the row now at `toIndex`, or to the end.
+    static func moveRow(at index: Int, to toIndex: Int) -> PlaylistOp {
+        PlaylistOp(kind: "MOV", mov: ItemMove(fromIndex: index, length: 1, toIndex: toIndex))
     }
 }
 
@@ -149,6 +185,10 @@ nonisolated struct PlaylistListChanges: Encodable, Sendable {
         var info: Info
     }
 
+    /// The revision the change was made against. A move or a removal by position needs it, or
+    /// the service answers 400; an add or an attribute change goes without. It sits beside
+    /// `deltas`, not in a delta, where it is ignored (measured 2026-12-21).
+    var baseRevision: String?
     var deltas: [Delta]
 
     /// What the change reports itself as having come from.
@@ -160,7 +200,8 @@ nonisolated struct PlaylistListChanges: Encodable, Sendable {
     /// improvement on one that has.
     static let client = "WEBPLAYER"
 
-    init(_ ops: PlaylistOp...) {
+    init(_ ops: [PlaylistOp], baseRevision: String? = nil) {
+        self.baseRevision = baseRevision
         deltas = [Delta(ops: ops, info: Info(source: Source(client: Self.client)))]
     }
 }
@@ -185,4 +226,57 @@ nonisolated struct PlaylistCreation: Encodable, Sendable {
 /// this app does not otherwise participate in.
 nonisolated struct PlaylistCreationReply: Decodable, Sendable {
     let uri: String
+}
+
+/// A playlist's revision and rows as the playlist service lists them, which a move or a removal
+/// works from: both name rows by position, and both are made against a revision.
+///
+/// Read with `decorate=revision`, which lists every row with its uri and id: 1007 rows came back
+/// whole in one answer of 155 KB (measured 2026-12-21).
+nonisolated struct PlaylistRows: Decodable, Sendable {
+    struct Row: Decodable, Sendable {
+        struct Attributes: Decodable, Sendable {
+            let itemId: String?
+        }
+
+        let uri: String
+        let attributes: Attributes?
+
+        /// The row's id as the app holds it: pathfinder's `uid`, which is the same eight bytes as
+        /// the service's `itemId`, in hex where the service writes base64. `ulTt4r2FrpM=` is
+        /// `ba54ede2bd85ae93` (measured 2026-12-21).
+        var uid: String? {
+            attributes?.itemId.flatMap { Data(base64Encoded: $0) }?.hexString
+        }
+    }
+
+    struct Contents: Decodable, Sendable {
+        let items: [Row]?
+        let truncated: Bool?
+    }
+
+    let revision: String
+    let contents: Contents
+
+    var rows: [Row] {
+        contents.items ?? []
+    }
+
+    /// The most rows a playlist can hold, and so the most a read asks for.
+    static let maximum = 10000
+
+    /// The indices of the rows named by `uids`, in the same order. Each must still be in the
+    /// playlist; a row that is gone means the playlist changed since the app read it.
+    func indices(ofUids uids: [String]) throws -> [Int] {
+        var byUid: [String: Int] = [:]
+        for (index, row) in rows.enumerated() {
+            if let uid = row.uid, byUid[uid] == nil {
+                byUid[uid] = index
+            }
+        }
+        return try uids.map { uid in
+            guard let index = byUid[uid] else { throw SpclientError.playlistChanged }
+            return index
+        }
+    }
 }

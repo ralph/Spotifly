@@ -299,12 +299,9 @@ final class PlaylistService {
         playlistId: String,
         trackIds: [String],
     ) async throws {
-        try await partnerAPI.addToPlaylist(
-            playlistId: playlistId,
-            trackUris: trackIds.map { "spotify:track:\($0)" },
-        )
+        try await spclientAPI.appendToPlaylist(id: playlistId, uris: trackIds.map { "spotify:track:\($0)" })
 
-        // Optimistically, then reload. The mutation does not return the uids Spotify assigned,
+        // Optimistically, then reload. The change does not answer the uids Spotify assigned,
         // and a row without its real uid cannot be removed or reordered — so the placeholder
         // rows exist only long enough for the refresh to replace them.
         for trackId in trackIds {
@@ -325,7 +322,14 @@ final class PlaylistService {
         playlistId: String,
         uids: [String],
     ) async throws {
-        try await partnerAPI.removeFromPlaylist(playlistId: playlistId, uids: uids)
+        do {
+            try await spclientAPI.removeFromPlaylist(id: playlistId, uids: uids)
+        } catch SpclientError.playlistChanged {
+            // The rows on screen named a row that is gone, so they are out of date. Reloading
+            // lets a retry name rows that exist; a failed reload marks them stale itself.
+            try? await reloadPlaylistTracks(playlistId: playlistId)
+            throw SpclientError.playlistChanged
+        }
 
         for uid in uids {
             store.removePlaylistItem(uid: uid, playlistId: playlistId)
@@ -345,15 +349,7 @@ final class PlaylistService {
         uid: String,
         beforeUid: String?,
     ) async throws {
-        // No `beforeUid` means the end of the list, which the enum spells as its own move type
-        // rather than as a position.
-        let position = beforeUid.map(PlaylistItemPosition.before(uid:)) ?? .bottom
-
-        try await partnerAPI.moveInPlaylist(
-            playlistId: playlistId,
-            uids: [uid],
-            position: position,
-        )
+        try await spclientAPI.moveInPlaylist(id: playlistId, uid: uid, beforeUid: beforeUid)
 
         // Re-fetch to pick up the order the server actually applied
         try await reloadPlaylistTracks(playlistId: playlistId)

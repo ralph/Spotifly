@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Saving, removing and editing go to Spotify's own services instead of pathfinder.** Adding tracks to a playlist, removing a row and moving one go to the playlist service on spclient (`playlist/v2/playlist/{id}/changes`), and saving tracks and albums, following artists and checking what is saved go to the collection service (`collection/v2/write` and `contains`, protobuf). Neither depends on the app's name or on pathfinder's stored queries, which rotate. A move or a removal reads the playlist's rows first and names the row by index and song, against the revision it read; a playlist that changed since is refused rather than edited wrongly. Six pathfinder operations, their stored-query hashes and their response types go. Measured and live-tested on a test playlist, a track, an album and an artist on 2026-12-21. Plan: `plans/open/move-off-pathfinder.md`, step 4.
+
+
 ## [2.0.3] - 2026-12-09
 
 ### Added

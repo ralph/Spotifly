@@ -189,9 +189,13 @@ func partnerAPI(
 func spclientAPI(
     invalidateClientToken: @escaping @Sendable (String) async -> Void = SpotifyCredentials.invalidateShared,
     pause: @escaping SpotifyCredentials.Pause = { _ in },
+    username: String? = "ralph",
     transport: @escaping SpclientAPI.Transport,
 ) -> SpclientAPI {
-    SpclientAPI(credentials: spotifyCredentials(invalidateClientToken: invalidateClientToken, pause: pause, transport: transport))
+    SpclientAPI(
+        credentials: spotifyCredentials(invalidateClientToken: invalidateClientToken, pause: pause, transport: transport),
+        username: { username },
+    )
 }
 
 // MARK: - Request bodies
@@ -207,11 +211,6 @@ func expectMatch(_ encoded: Data?, _ fixture: String) throws {
 // MARK: - Bytes
 
 extension Data {
-    /// The bytes as lowercase hex, for comparing what a writer produced with a recorded value.
-    nonisolated var hexString: String {
-        map { String(format: "%02x", $0) }.joined()
-    }
-
     /// Bytes from hex, for a recorded binary response; nil if the text is not hex pairs.
     nonisolated init?(hex: String) {
         let digits = Array(hex.utf8)
@@ -247,5 +246,14 @@ extension Restrictions {
         restrictions.togglingRepeatContext = ["radio"]
         restrictions.togglingShuffle = ["radio"]
         return restrictions
+    }
+}
+
+/// A spclient whose playlist service answers reads with `rows` and accepts every change, and
+/// records each request.
+func playlistRowsStub(rows: String, recording recorded: Recorder<URLRequest> = Recorder()) -> SpclientAPI {
+    spclientAPI { request in
+        recorded.record(request)
+        return (Data((request.httpMethod == "GET" ? rows : "{}").utf8), httpResponse(200))
     }
 }

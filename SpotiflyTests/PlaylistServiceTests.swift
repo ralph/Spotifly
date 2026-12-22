@@ -83,20 +83,15 @@ struct PlaylistAddReconciliationTests {
         return store
     }
 
-    /// Routes by operation name: the mutation succeeds, the reload behind it does not.
-    private func api(reloadStatus: Int, mutation: String = "addToPlaylist") -> PartnerAPI {
-        let success = mutation == "addToPlaylist"
-            ? #"{"data":{"addItemsToPlaylist":{"__typename":"AddItemsToPlaylistPayload"}}}"#
-            : #"{"data":{"moveItemsInPlaylist":{"__typename":"MoveItemsInPlaylistPayload"}}}"#
+    /// The reload behind a write, answering `status`.
+    private func reloads(_ status: Int) -> PartnerAPI {
+        partnerAPI { _ in (Data(), httpResponse(status)) }
+    }
 
-        return partnerAPI { request in
-            let body = try #require(request.httpBody)
-            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-            let isMutation = json["operationName"] as? String == mutation
-
-            let payload = isMutation ? Data(success.utf8) : Data()
-            return (payload, httpResponse(isMutation ? 200 : reloadStatus))
-        }
+    /// The playlist service the write goes to: the seeded playlist's one row, whose `itemId`
+    /// is `aaaa1111` in base64, and every change accepted.
+    private func writes() -> SpclientAPI {
+        playlistRowsStub(rows: #"{"revision":"r1","contents":{"items":[{"uri":"spotify:track:t1","attributes":{"itemId":"qqoREQ=="}}]}}"#)
     }
 
     /// The add succeeded, so the row belongs there — but it carries a locally generated uid,
@@ -105,7 +100,7 @@ struct PlaylistAddReconciliationTests {
     /// service has never heard of.
     @Test func `an add whose refresh fails leaves the contents reloadable`() async throws {
         let store = seededStore()
-        let service = PlaylistService(store: store, partnerAPI: api(reloadStatus: 500))
+        let service = PlaylistService(store: store, partnerAPI: reloads(500), spclientAPI: writes())
 
         await #expect(throws: (any Error).self) {
             try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
@@ -125,7 +120,7 @@ struct PlaylistAddReconciliationTests {
     /// not reload on its own, so the tracks the user had just added would simply vanish.
     @Test func `a stale playlist keeps its rows through a summary refresh`() async throws {
         let store = seededStore()
-        let service = PlaylistService(store: store, partnerAPI: api(reloadStatus: 500))
+        let service = PlaylistService(store: store, partnerAPI: reloads(500), spclientAPI: writes())
 
         await #expect(throws: (any Error).self) {
             try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
@@ -171,23 +166,13 @@ struct PlaylistAddReconciliationTests {
             for: "p1",
         )
 
-        // The mutation succeeds; the reload behind it is cut off, which is how a cancelled run
+        // The change succeeds; the reload behind it is cut off, which is how a cancelled run
         // surfaces here — `loadPlaylist` checks cancellation itself, and a cancelled
         // `URLSession` task throws out of the same call.
         let service = PlaylistService(
             store: store,
-            partnerAPI: partnerAPI(transport: { request in
-                let body = try #require(request.httpBody)
-                let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-                guard json["operationName"] as? String == "addToPlaylist" else {
-                    throw CancellationError()
-                }
-
-                return (
-                    Data(#"{"data":{"addItemsToPlaylist":{"__typename":"AddItemsToPlaylistPayload"}}}"#.utf8),
-                    httpResponse(200),
-                )
-            }),
+            partnerAPI: partnerAPI(transport: { _ in throw CancellationError() }),
+            spclientAPI: writes(),
         )
 
         await #expect(throws: CancellationError.self) {
@@ -205,12 +190,26 @@ struct PlaylistAddReconciliationTests {
     /// The invalidation lives on the reload rather than in the add's `catch`, so a *move*
     /// whose refresh fails is covered by the same rule — its order is optimistic too, and it
     /// can be the run that ends up owning a playlist an add left placeholders in.
-    @Test func `a move whose refresh fails also leaves the contents reloadable`() async throws {
+    @Test func `a move whose refresh fails also leaves the contents reloadable`() async {
         let store = seededStore()
-        let service = PlaylistService(store: store, partnerAPI: api(reloadStatus: 500, mutation: "moveItemsInPlaylist"))
+        let service = PlaylistService(store: store, partnerAPI: reloads(500), spclientAPI: writes())
 
         await #expect(throws: (any Error).self) {
             try await service.movePlaylistItem(playlistId: "p1", uid: "aaaa1111", beforeUid: nil)
+        }
+
+        #expect(store.playlists["p1"]?.tracksLoaded == false)
+    }
+
+    /// A removal of a row another client already removed is refused before anything is sent.
+    /// The rows on screen are what named it, so they are reloaded: without that the playlist
+    /// stayed marked loaded and every retry named the same missing row.
+    @Test func `a removal of a row that is gone reloads the rows`() async {
+        let store = seededStore()
+        let service = PlaylistService(store: store, partnerAPI: reloads(500), spclientAPI: writes())
+
+        await #expect(throws: SpclientError.self) {
+            try await service.removePlaylistItems(playlistId: "p1", uids: ["bbbb2222"])
         }
 
         #expect(store.playlists["p1"]?.tracksLoaded == false)
@@ -231,15 +230,8 @@ struct PlaylistAddReconciliationTests {
 
         let service = PlaylistService(
             store: store,
-            partnerAPI: partnerAPI(transport: { request in
-                let body = try #require(request.httpBody)
-                let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-                let isMutation = json["operationName"] as? String == "addToPlaylist"
-                let payload = isMutation
-                    ? Data(#"{"data":{"addItemsToPlaylist":{"__typename":"AddItemsToPlaylistPayload"}}}"#.utf8)
-                    : reload
-                return (payload, httpResponse(200))
-            }),
+            partnerAPI: partnerAPI(transport: { _ in (reload, httpResponse(200)) }),
+            spclientAPI: writes(),
         )
 
         try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])

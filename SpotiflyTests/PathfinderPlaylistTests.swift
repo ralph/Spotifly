@@ -172,41 +172,7 @@ struct PathfinderPlaylistEntityTests {
     }
 }
 
-/// A rejected mutation arrives as **HTTP 200** with a failure `__typename`, so the transport's
-/// status check cannot see it. Without this discrimination a failed write would look like a
-/// successful one and the optimistic update would stand.
-struct PathfinderMutationTests {
-    private func decode(_ json: String) throws -> PathfinderMutationResponse {
-        try JSONDecoder().decode(PathfinderMutationResponse.self, from: Data(json.utf8))
-    }
-
-    @Test func `a success payload reports no failure`() throws {
-        for typename in [
-            "AddItemsToPlaylistPayload",
-            "RemoveItemsFromPlaylistPayload",
-            "MoveItemsInPlaylistPayload",
-        ] {
-            let response = try decode(#"{"data":{"addItemsToPlaylist":{"__typename":"\#(typename)"}}}"#)
-
-            #expect(response.failure == nil)
-        }
-    }
-
-    @Test func `a rejection arrives with a 200 and is still a failure`() throws {
-        let response = try decode("""
-        {"data":{"addItemsToPlaylist":{"__typename":"NotFound",
-          "message":"Object with uri 'spotify:playlist:x' not found"}}}
-        """)
-        let failure = try #require(response.failure)
-
-        #expect(failure.contains("NotFound"))
-        #expect(failure.contains("not found"))
-    }
-
-    @Test func `a response naming no result is a failure rather than a success`() throws {
-        #expect(try decode(#"{"data":{}}"#).failure != nil)
-    }
-
+struct PathfinderPlaylistVariableTests {
     /// The stored query references every variable it declares, so a missing one is a 400
     /// rather than a default. `enableWatchFeedEntrypoint` was omitted on the first run of this
     /// migration and the playlist page failed with nothing but a status code to go on.
@@ -217,19 +183,5 @@ struct PathfinderMutationTests {
         #expect(json.contains("enableWatchFeedEntrypoint"))
         #expect(json.contains("uri"))
         #expect(json.contains("limit"))
-    }
-
-    /// `fromUid` is only meaningful for the two uid-relative moves; the service rejects those
-    /// without it, which is how the enum's members were established in the first place.
-    @Test func `positions encode the move type the service expects`() throws {
-        let bottom = try JSONEncoder().encode(PlaylistItemPosition.bottom)
-        let before = try JSONEncoder().encode(PlaylistItemPosition.before(uid: "u1"))
-
-        let bottomJSON = try #require(String(data: bottom, encoding: .utf8))
-        let beforeJSON = try #require(String(data: before, encoding: .utf8))
-
-        #expect(bottomJSON.contains("BOTTOM_OF_PLAYLIST"))
-        #expect(beforeJSON.contains("BEFORE_UID"))
-        #expect(beforeJSON.contains("u1"))
     }
 }

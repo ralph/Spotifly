@@ -123,33 +123,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
     private static let playlistQueryHash =
         "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
 
-    /// The playlist mutations, which likewise share one hash and differ by name.
-    ///
-    /// Their variables were established by sending each with no variables at all: GraphQL
-    /// rejects that during validation, before any resolver runs, and names what it wanted —
-    /// schema discovery that writes to nobody's playlist. `PlaylistItemPositionInput` came back
-    /// as full SDL, doc comments included, from a deliberately invalid field.
-    static let addToPlaylist = PathfinderOperation(
-        name: "addToPlaylist",
-        sha256Hash: playlistMutationHash,
-        retriesPassingFailures: false,
-    )
-
-    static let removeFromPlaylist = PathfinderOperation(
-        name: "removeFromPlaylist",
-        sha256Hash: playlistMutationHash,
-        retriesPassingFailures: false,
-    )
-
-    static let moveItemsInPlaylist = PathfinderOperation(
-        name: "moveItemsInPlaylist",
-        sha256Hash: playlistMutationHash,
-        retriesPassingFailures: false,
-    )
-
-    private static let playlistMutationHash =
-        "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a"
-
     /// The user's library — playlists, albums and followed artists — selected by `filters`.
     ///
     /// Three Web API endpoints in one document. Saved *tracks* are not part of it; they are read
@@ -158,32 +131,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         name: "libraryV3",
         sha256Hash: "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455",
     )
-
-    /// "Is each of these in the library?", replacing `/me/tracks/contains`. Answers positionally.
-    static let areEntitiesInLibrary = PathfinderOperation(
-        name: "areEntitiesInLibrary",
-        sha256Hash: "134337999233cc6fdd6b1e6dbf94841409f04a946c5c7b744b09ba0dfe5a85ed",
-        retriesPassingFailures: false,
-    )
-
-    /// The library writes, which share one hash and differ by name — and which take uris of
-    /// *any* kind, so saving a track, saving an album and following an artist are the same call
-    /// with different prefixes. Six Web API endpoints collapse into these two.
-    static let addToLibrary = PathfinderOperation(
-        name: "addToLibrary",
-        sha256Hash: libraryMutationHash,
-        retriesPassingFailures: false,
-    )
-
-    static let removeFromLibrary = PathfinderOperation(
-        name: "removeFromLibrary",
-        sha256Hash: libraryMutationHash,
-        retriesPassingFailures: false,
-    )
-
-    /// Shared with pin/unpin, which this app does not use.
-    private static let libraryMutationHash =
-        "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148"
 
     /// Spotify's own start page: a greeting and a list of titled shelves.
     ///

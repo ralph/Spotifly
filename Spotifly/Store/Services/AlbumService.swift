@@ -17,6 +17,7 @@ final class AlbumService {
     /// this service no longer takes a Web API token at all. Injectable so tests can drive it
     /// without a network.
     private let partnerAPI: PartnerAPI
+    private let spclientAPI: SpclientAPI
 
     /// One run per album ID — see `InFlightRequests`.
     private let albumRequests = InFlightRequests<Void>()
@@ -35,10 +36,12 @@ final class AlbumService {
     init(
         store: AppStore,
         partnerAPI: PartnerAPI = PartnerAPI(),
+        spclientAPI: SpclientAPI = SpclientAPI(),
         defaults: UserDefaults = .standard,
     ) {
         self.store = store
         self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
         self.defaults = defaults
         sort = defaults.string(forKey: Self.sortKey).flatMap(AlbumSort.init(rawValue:)) ?? .recentlyAdded
     }
@@ -145,11 +148,11 @@ final class AlbumService {
 
     /// Save an album to the user's library.
     ///
-    /// The same mutation that saves a track or follows an artist — only the uri prefix differs.
+    /// The same write that saves a track or follows an artist — only the uri differs.
     /// Kept as its own method anyway, because what happens *around* the call is per-kind: this
     /// one updates the album list, and the views calling it know nothing about uris.
     func saveAlbumToLibrary(albumId: String) async throws {
-        try await partnerAPI.addToLibrary(uris: ["spotify:album:\(albumId)"])
+        try await spclientAPI.saveToLibrary(uris: ["spotify:album:\(albumId)"])
 
         // Update store on success
         store.addAlbumToUserLibrary(albumId)
@@ -157,7 +160,7 @@ final class AlbumService {
 
     /// Remove an album from the user's library
     func removeAlbumFromLibrary(albumId: String) async throws {
-        try await partnerAPI.removeFromLibrary(uris: ["spotify:album:\(albumId)"])
+        try await spclientAPI.removeFromLibrary(uris: ["spotify:album:\(albumId)"])
 
         // Update store on success
         store.removeAlbumFromUserLibrary(albumId)
