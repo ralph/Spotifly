@@ -60,7 +60,7 @@ final class HomeService {
         partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
         playlistService: PlaylistService? = nil,
-        webAPI: @escaping () -> WebAPIClient? = { WebAPIAccount.shared.isSetUp ? .account : nil },
+        webAPI: @escaping () -> WebAPIClient? = { .ifSetUp },
     ) {
         self.webAPI = webAPI
         self.store = store
@@ -151,10 +151,7 @@ final class HomeService {
         async let tracks = client.topTracks(range: range, limit: Self.topContentLimit)
         async let artists = client.topArtists(range: range, limit: Self.topContentLimit)
         let (trackPage, artistPage) = try await (tracks, artists)
-        return (
-            (trackPage.items ?? []).compactMap { $0.flatMap(Track.init(webAPI:)) },
-            (artistPage.items ?? []).compactMap { $0.flatMap(Artist.init(webAPI:)) },
-        )
+        return (trackPage.entities(Track.init(webAPI:)), artistPage.entities(Artist.init(webAPI:)))
     }
 
     private func performLoad() async {

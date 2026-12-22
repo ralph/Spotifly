@@ -33,7 +33,7 @@ final class SearchService {
     init(
         store: AppStore,
         partner: PartnerAPI = PartnerAPI(),
-        webAPI: @escaping () -> WebAPIClient? = { WebAPIAccount.shared.isSetUp ? .account : nil },
+        webAPI: @escaping () -> WebAPIClient? = { .ifSetUp },
         defaults: UserDefaults = .standard,
     ) {
         self.store = store
@@ -80,23 +80,26 @@ final class SearchService {
         defer { loadingMore.remove(kind) }
 
         do {
-            let offset = results.nextOffset[kind] ?? 0
-            if let client = webAPI() {
-                let response = try await client.search(query, types: [kind], offset: offset)
-                let page = upsert(kind, of: response)
-                store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: WebAPIClient.pageLimit, for: query, onto: results.id)
-                return
-            }
-            let page = try await fetch(kind, query: query, offset: offset)
-            store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: Self.pageSize, for: query, onto: results.id)
+            let page = try await fetch(kind, query: query, offset: results.nextOffset[kind] ?? 0)
+            store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: page.pageSize, for: query, onto: results.id)
         } catch {
             debugLog("SearchService", "More \(kind) for \(query) failed: \(error)")
         }
     }
 
     /// One page of one kind: searched, its entities upserted, and their ids returned with how
-    /// many rows Spotify sent, unreadable ones included, which is what paging counts.
-    private func fetch(_ kind: SearchKind, query: String, offset: Int) async throws -> (ids: [String], sent: Int) {
+    /// many rows Spotify sent, unreadable ones included, which is what paging counts, and the
+    /// page size asked for, which differs between the two APIs.
+    private func fetch(_ kind: SearchKind, query: String, offset: Int) async throws -> (ids: [String], sent: Int, pageSize: Int) {
+        if let client = webAPI() {
+            let page = try await upsert(kind, of: client.search(query, types: [kind], offset: offset))
+            return (page.ids, page.sent, WebAPIClient.pageLimit)
+        }
+        let page = try await partnerFetch(kind, query: query, offset: offset)
+        return (page.ids, page.sent, Self.pageSize)
+    }
+
+    private func partnerFetch(_ kind: SearchKind, query: String, offset: Int) async throws -> (ids: [String], sent: Int) {
         switch kind {
         case .tracks:
             let found = try await partner.searchTracks(query, offset: offset, limit: Self.pageSize)
@@ -137,19 +140,19 @@ final class SearchService {
     private func upsert(_ kind: SearchKind, of response: WebAPISearchResponse) -> (ids: [String], sent: Int) {
         switch kind {
         case .tracks:
-            let tracks = (response.tracks?.items ?? []).compactMap { $0.flatMap(Track.init(webAPI:)) }
+            let tracks = response.tracks?.entities(Track.init(webAPI:)) ?? []
             store.upsertTracks(tracks)
             return (tracks.map(\.id), response.tracks?.sent ?? 0)
         case .albums:
-            let albums = (response.albums?.items ?? []).compactMap { $0.flatMap(Album.init(webAPI:)) }
+            let albums = response.albums?.entities(Album.init(webAPI:)) ?? []
             store.upsertAlbums(albums)
             return (albums.map(\.id), response.albums?.sent ?? 0)
         case .artists:
-            let artists = (response.artists?.items ?? []).compactMap { $0.flatMap(Artist.init(webAPI:)) }
+            let artists = response.artists?.entities(Artist.init(webAPI:)) ?? []
             store.upsertArtists(artists)
             return (artists.map(\.id), response.artists?.sent ?? 0)
         case .playlists:
-            let playlists = (response.playlists?.items ?? []).compactMap { $0.flatMap(Playlist.init(webAPI:)) }
+            let playlists = response.playlists?.entities(Playlist.init(webAPI:)) ?? []
             store.upsertPlaylists(playlists)
             return (playlists.map(\.id), response.playlists?.sent ?? 0)
         }
@@ -188,10 +191,10 @@ final class SearchService {
     /// four categories from one request — sequentially this would be four round-trips of
     /// latency for what the user experiences as a single search.
     private func partnerSearch(query: String) async throws -> SearchResults {
-        async let tracks = fetch(.tracks, query: query, offset: 0)
-        async let albums = fetch(.albums, query: query, offset: 0)
-        async let artists = fetch(.artists, query: query, offset: 0)
-        async let playlists = fetch(.playlists, query: query, offset: 0)
+        async let tracks = partnerFetch(.tracks, query: query, offset: 0)
+        async let albums = partnerFetch(.albums, query: query, offset: 0)
+        async let artists = partnerFetch(.artists, query: query, offset: 0)
+        async let playlists = partnerFetch(.playlists, query: query, offset: 0)
 
         var results = SearchResults()
         for (kind, page) in try await [(SearchKind.tracks, tracks), (.albums, albums), (.artists, artists), (.playlists, playlists)] {

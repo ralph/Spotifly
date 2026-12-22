@@ -12,11 +12,15 @@ import Foundation
 /// 2026-12-22 ("daft punk", the first of ten), so every item is optional.
 nonisolated struct WebAPIPage<Item: Decodable & Sendable>: Decodable, Sendable {
     let items: [Item?]?
-    let total: Int?
 
     /// The items that came, readable or not: what paging counts.
     var sent: Int {
         items?.count ?? 0
+    }
+
+    /// The items `make` can build an entity from.
+    func entities<Entity>(_ make: (Item) -> Entity?) -> [Entity] {
+        (items ?? []).compactMap { $0.flatMap(make) }
     }
 }
 

@@ -36,28 +36,9 @@ private func searchJSON(only type: String) throws -> String {
     return String(decoding: one, as: UTF8.self)
 }
 
-private final class MemoryTokenStore: WebAPITokenStoring, @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: WebAPITokens?
-
-    init(_ tokens: WebAPITokens?) {
-        stored = tokens
-    }
-
+extension WebAPIMemoryStore {
     var tokens: WebAPITokens? {
-        lock.withLock { stored }
-    }
-
-    func load() -> WebAPITokens? {
-        tokens
-    }
-
-    func save(_ tokens: WebAPITokens) throws {
-        lock.withLock { stored = tokens }
-    }
-
-    func clear() {
-        lock.withLock { stored = nil }
+        load()
     }
 }
 
@@ -172,8 +153,8 @@ struct WebAPITests {
     // MARK: - The grant
 
     @Test func `a fresh token is used as it is`() async throws {
-        let tokens = WebAPITokens(clientId: "c", accessToken: "a1", refreshToken: "r1", expiresAt: Date().addingTimeInterval(3600))
-        let account = WebAPIAccount(store: MemoryTokenStore(tokens), refresher: { _ in Issue.record("refreshed"); return tokens })
+        let tokens = WebAPITokens(clientId: "c", grant: KeymasterTokens(accessToken: "a1", refreshToken: "r1", expiresAt: Date().addingTimeInterval(3600), username: "ralph"))
+        let account = WebAPIAccount(store: WebAPIMemoryStore(tokens), refresher: { _ in Issue.record("refreshed"); return tokens })
 
         #expect(try await account.accessToken() == "a1")
     }
@@ -181,9 +162,9 @@ struct WebAPITests {
     /// Spotify may rotate the refresh token, so two callers must share one refresh, and the
     /// rotated one is what is kept.
     @Test func `concurrent callers share one refresh, and the rotated token is kept`() async throws {
-        let stale = WebAPITokens(clientId: "c", accessToken: "a1", refreshToken: "r1", expiresAt: Date())
-        let fresh = WebAPITokens(clientId: "c", accessToken: "a2", refreshToken: "r2", expiresAt: Date().addingTimeInterval(3600))
-        let store = MemoryTokenStore(stale)
+        let stale = WebAPITokens(clientId: "c", grant: KeymasterTokens(accessToken: "a1", refreshToken: "r1", expiresAt: Date(), username: "ralph"))
+        let fresh = WebAPITokens(clientId: "c", grant: KeymasterTokens(accessToken: "a2", refreshToken: "r2", expiresAt: Date().addingTimeInterval(3600), username: "ralph"))
+        let store = WebAPIMemoryStore(stale)
         let refreshes = Tally()
         let gate = AsyncGate()
         let account = WebAPIAccount(store: store, refresher: { _ in
@@ -203,8 +184,8 @@ struct WebAPITests {
     }
 
     @Test func `a refused refresh token disconnects the app`() async {
-        let stale = WebAPITokens(clientId: "c", accessToken: "a1", refreshToken: "r1", expiresAt: Date())
-        let store = MemoryTokenStore(stale)
+        let stale = WebAPITokens(clientId: "c", grant: KeymasterTokens(accessToken: "a1", refreshToken: "r1", expiresAt: Date(), username: "ralph"))
+        let store = WebAPIMemoryStore(stale)
         let account = WebAPIAccount(store: store, refresher: { _ in throw KeymasterAuthError.grantRevoked })
 
         await #expect(throws: WebAPIError.signInAgain) { try await account.accessToken() }
@@ -212,9 +193,18 @@ struct WebAPITests {
         #expect(store.tokens == nil)
     }
 
-    @Test func `a client id is 32 hex characters`() {
-        #expect(WebAPIAccount.isClientId("0123456789abcdef0123456789abcdef"))
-        #expect(!WebAPIAccount.isClientId("0123456789abcdef0123456789abcde"))
-        #expect(!WebAPIAccount.isClientId("0123456789abcdef0123456789abcdeg"))
+    @Test func `a client id is 32 hex characters, trimmed and lowercased`() {
+        #expect(WebAPIAccount.clientId(from: " 0123456789ABCDEF0123456789abcdef\n") == "0123456789abcdef0123456789abcdef")
+        #expect(WebAPIAccount.clientId(from: "0123456789abcdef0123456789abcde") == nil)
+        #expect(WebAPIAccount.clientId(from: "0123456789abcdef0123456789abcdeg") == nil)
+    }
+
+    /// Each refresh spends the rotating refresh token, so a 401 for a token already replaced
+    /// takes the new one rather than refreshing again.
+    @Test func `a 401 for a replaced token does not refresh again`() async throws {
+        let tokens = WebAPITokens(clientId: "c", grant: KeymasterTokens(accessToken: "a2", refreshToken: "r2", expiresAt: Date().addingTimeInterval(3600), username: "ralph"))
+        let account = WebAPIAccount(store: WebAPIMemoryStore(tokens), refresher: { _ in Issue.record("refreshed"); return tokens })
+
+        #expect(try await account.refreshNow(replacing: "a1") == "a2")
     }
 }

@@ -292,7 +292,8 @@ nonisolated enum KeymasterAuth {
 
     // MARK: - Private
 
-    private static func postToken(body: Data, fallbackRefreshToken: String?) async throws -> KeymasterTokens {
+    /// Also the Web API grant's (`WebAPIAccount`): the endpoint and its answers are the same.
+    static func postToken(body: Data, fallbackRefreshToken: String?) async throws -> KeymasterTokens {
         var request = URLRequest(url: tokenEndpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

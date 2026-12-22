@@ -102,7 +102,7 @@ private struct WebAPISection: View {
                     Button("webapi.sign_in") {
                         Task { await account.signIn(clientId: clientId) }
                     }
-                    .disabled(account.isSigningIn || !WebAPIAccount.isClientId(clientId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()))
+                    .disabled(account.isSigningIn || WebAPIAccount.clientId(from: clientId) == nil)
                 }
                 Button("webapi.open_dashboard") { openURL(WebAPIAccount.dashboardURL) }
             }

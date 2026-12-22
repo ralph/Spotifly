@@ -24,13 +24,13 @@ nonisolated struct WebAPIClient: Sendable {
     static let pageLimit = 10
 
     private let token: @Sendable () async throws -> String
-    /// After a 401: a token refreshed now, whatever its expiry said. Nil asks once only.
-    private let refreshedToken: (@Sendable () async throws -> String)?
+    /// After a 401 for the token given: a refreshed one. Nil asks once only.
+    private let refreshedToken: (@Sendable (String) async throws -> String)?
     private let transport: Transport
 
     init(
         token: @escaping @Sendable () async throws -> String,
-        refreshedToken: (@Sendable () async throws -> String)? = nil,
+        refreshedToken: (@Sendable (String) async throws -> String)? = nil,
         transport: @escaping Transport = { try await URLSession.shared.data(for: $0) },
     ) {
         self.token = token
@@ -38,12 +38,13 @@ nonisolated struct WebAPIClient: Sendable {
         self.transport = transport
     }
 
-    /// The client for the account's own app.
-    @MainActor static var account: WebAPIClient {
+    /// The client for the listener's own app, if they connected one.
+    @MainActor static var ifSetUp: WebAPIClient? {
         let account = WebAPIAccount.shared
+        guard account.isSetUp else { return nil }
         return WebAPIClient(
             token: { try await account.accessToken() },
-            refreshedToken: { try await account.refreshNow() },
+            refreshedToken: { try await account.refreshNow(replacing: $0) },
         )
     }
 
@@ -88,9 +89,10 @@ nonisolated struct WebAPIClient: Sendable {
         let url = components.url!
         debugLog("WebAPIClient", "[GET] \(url.absoluteString)")
 
-        var (data, status) = try await send(url, token: token())
+        let first = try await token()
+        var (data, status) = try await send(url, token: first)
         if status == 401, let refreshedToken {
-            (data, status) = try await send(url, token: refreshedToken())
+            (data, status) = try await send(url, token: refreshedToken(first))
         }
         guard status == 200 else {
             let detail = String(decoding: data.prefix(300), as: UTF8.self)

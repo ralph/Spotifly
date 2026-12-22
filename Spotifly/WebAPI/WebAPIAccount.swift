@@ -39,11 +39,13 @@ final class WebAPIAccount {
     private(set) var isSigningIn = false
 
     @ObservationIgnored private var refreshTask: Task<WebAPITokens, Error>?
+    /// Moves on with every sign-in and sign-out, so a refresh started before one does not write.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private let store: WebAPITokenStoring
     @ObservationIgnored private let refresher: @Sendable (WebAPITokens) async throws -> WebAPITokens
 
     init(
-        store: WebAPITokenStoring = WebAPIKeychainStore(),
+        store: WebAPITokenStoring = WebAPIAccount.defaultStore,
         refresher: @escaping @Sendable (WebAPITokens) async throws -> WebAPITokens = WebAPIAccount.refresh,
     ) {
         self.store = store
@@ -51,21 +53,30 @@ final class WebAPIAccount {
         tokens = store.load()
     }
 
+    /// The keychain's, except in the demo, which shares the real app's keychain and may reach
+    /// nothing of the account: there it starts without a grant and keeps none.
+    nonisolated static var defaultStore: WebAPITokenStoring {
+        #if DEBUG
+            if DemoLibrary.isOn { return WebAPIMemoryStore() }
+        #endif
+        return WebAPIKeychainStore()
+    }
+
     var isSetUp: Bool {
         tokens != nil
     }
 
-    /// 32 hex characters, as the dashboard shows a client id.
-    static func isClientId(_ text: String) -> Bool {
-        text.count == 32 && text.allSatisfy(\.isHexDigit)
+    /// The client id in `text`, as the dashboard shows one: 32 hex characters. Nil otherwise.
+    static func clientId(from text: String) -> String? {
+        let id = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return id.count == 32 && id.allSatisfy(\.isHexDigit) ? id : nil
     }
 
     // MARK: - Sign in and out
 
     /// Runs the grant for `clientId` and keeps it, if it is for the account signed in to the app.
-    func signIn(clientId: String) async {
-        let clientId = clientId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard Self.isClientId(clientId) else {
+    func signIn(clientId text: String) async {
+        guard let clientId = Self.clientId(from: text) else {
             failure = String(localized: "webapi.error.client_id")
             return
         }
@@ -80,6 +91,7 @@ final class WebAPIAccount {
                 throw WebAPIError.otherAccount
             }
             try store.save(granted)
+            generation &+= 1
             tokens = granted
         } catch WebAPIError.cancelled {
             // Closing the sheet is not a failure.
@@ -90,6 +102,7 @@ final class WebAPIAccount {
 
     /// Forgets the grant. Search and top content go back to pathfinder.
     func signOut() {
+        generation &+= 1
         refreshTask?.cancel()
         refreshTask = nil
         tokens = nil
@@ -102,36 +115,46 @@ final class WebAPIAccount {
     /// share one refresh, since Spotify may rotate the refresh token and only one may win.
     func accessToken(now: Date = Date()) async throws -> String {
         guard let current = tokens else { throw WebAPIError.notSetUp }
-        guard current.expiresAt.timeIntervalSince(now) < KeymasterTokens.refreshBuffer else {
+        guard current.grant.needsRefresh(now: now) else {
             return current.accessToken
         }
         return try await refreshed(from: current).accessToken
     }
 
-    /// Refreshes now, as after a 401, whatever the expiry says.
-    func refreshNow() async throws -> String {
+    /// After a 401 for `rejected`: a refreshed token, unless another request has already
+    /// refreshed past it, since each refresh spends the rotating refresh token.
+    func refreshNow(replacing rejected: String) async throws -> String {
         guard let current = tokens else { throw WebAPIError.notSetUp }
+        guard current.accessToken == rejected else { return current.accessToken }
         return try await refreshed(from: current).accessToken
     }
 
+    /// One refresh at a time, as `KeymasterSession.refreshed` does, and for its reasons: the
+    /// slot is cleared only if it still holds this run, and a sign-out or a new sign-in during
+    /// the request (a new `generation`) keeps its result from being written.
     private func refreshed(from current: WebAPITokens) async throws -> WebAPITokens {
         if let refreshTask {
             return try await refreshTask.value
         }
+        let startedAt = generation
         let refresher = refresher
         let task = Task { try await refresher(current) }
         refreshTask = task
-        defer { refreshTask = nil }
+        defer {
+            if refreshTask == task {
+                refreshTask = nil
+            }
+        }
         do {
             let fresh = try await task.value
-            // Signed out while the refresh ran: the result belongs to a grant that is gone.
-            guard tokens?.clientId == current.clientId else { throw WebAPIError.notSetUp }
+            guard startedAt == generation else { throw WebAPIError.notSetUp }
             try store.save(fresh)
             tokens = fresh
             return fresh
         } catch KeymasterAuthError.grantRevoked {
+            guard startedAt == generation else { throw WebAPIError.notSetUp }
             signOut()
-            failure = String(localized: "webapi.error.sign_in_again")
+            failure = WebAPIError.signInAgain.localizedDescription
             throw WebAPIError.signInAgain
         }
     }
@@ -156,59 +179,35 @@ final class WebAPIAccount {
             throw KeymasterAuthError.noAuthorizationCode
         }
         let code = try KeymasterAuth.authorizationCode(from: returned, expectedState: state)
-        let tokens = try await postToken([
+        // The token endpoint is the keymaster grant's, and so are its answers and failures.
+        let grant = try await KeymasterAuth.postToken(body: KeymasterAuth.formURLEncoded([
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": redirectURI,
             "client_id": clientId,
             "code_verifier": verifier,
-        ], fallbackRefreshToken: nil)
-        return WebAPITokens(clientId: clientId, tokens: tokens)
+        ]), fallbackRefreshToken: nil)
+        return WebAPITokens(clientId: clientId, grant: grant)
     }
 
     nonisolated static func refresh(_ current: WebAPITokens) async throws -> WebAPITokens {
-        let tokens = try await postToken([
+        let grant = try await KeymasterAuth.postToken(body: KeymasterAuth.formURLEncoded([
             "grant_type": "refresh_token",
-            "refresh_token": current.refreshToken,
+            "refresh_token": current.grant.refreshToken,
             "client_id": current.clientId,
-        ], fallbackRefreshToken: current.refreshToken)
-        return WebAPITokens(clientId: current.clientId, tokens: tokens)
-    }
-
-    /// The token endpoint is the keymaster grant's, and so are its answers and its failures.
-    private nonisolated static func postToken(_ parameters: [String: String], fallbackRefreshToken: String?) async throws -> KeymasterTokens {
-        let endpoint = URL(string: "https://accounts.spotify.com/api/token")!
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = KeymasterAuth.formURLEncoded(parameters)
-        debugLog("WebAPIAccount", "[POST] \(endpoint.absoluteString)")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-        guard status == 200 else {
-            throw KeymasterAuth.tokenFailure(status: status, body: data)
-        }
-        return try KeymasterAuth.parseTokenResponse(data, fallbackRefreshToken: fallbackRefreshToken)
+        ]), fallbackRefreshToken: current.grant.refreshToken)
+        return WebAPITokens(clientId: current.clientId, grant: grant)
     }
 }
 
-/// The grant's tokens, with the client id they belong to: a refresh must name the same one.
+/// The grant's tokens, which the token endpoint answers as it does the keymaster grant's, with
+/// the client id they belong to: a refresh must name the same one.
 nonisolated struct WebAPITokens: Sendable, Equatable, Codable {
     let clientId: String
-    let accessToken: String
-    let refreshToken: String
-    let expiresAt: Date
+    var grant: KeymasterTokens
 
-    init(clientId: String, accessToken: String, refreshToken: String, expiresAt: Date) {
-        self.clientId = clientId
-        self.accessToken = accessToken
-        self.refreshToken = refreshToken
-        self.expiresAt = expiresAt
-    }
-
-    init(clientId: String, tokens: KeymasterTokens) {
-        self.init(clientId: clientId, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt)
+    var accessToken: String {
+        grant.accessToken
     }
 }
 
@@ -229,6 +228,28 @@ nonisolated struct WebAPIKeychainStore: WebAPITokenStoring {
 
     func clear() {
         KeychainManager.clearWebAPITokens()
+    }
+}
+
+/// Tokens kept for the run only, as the demo does.
+final nonisolated class WebAPIMemoryStore: WebAPITokenStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: WebAPITokens?
+
+    init(_ tokens: WebAPITokens? = nil) {
+        stored = tokens
+    }
+
+    func load() -> WebAPITokens? {
+        lock.withLock { stored }
+    }
+
+    func save(_ tokens: WebAPITokens) throws {
+        lock.withLock { stored = tokens }
+    }
+
+    func clear() {
+        lock.withLock { stored = nil }
     }
 }
 
