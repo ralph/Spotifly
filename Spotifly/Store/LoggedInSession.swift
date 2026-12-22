@@ -37,7 +37,7 @@ final class LoggedInSession {
         artistService = ArtistService(store: store)
         queueService = QueueService(store: store, trackService: trackService)
         deviceService = DeviceService()
-        homeService = HomeService(store: store)
+        homeService = HomeService(store: store, playlistService: playlistService)
         searchService = SearchService(store: store)
     }
 }

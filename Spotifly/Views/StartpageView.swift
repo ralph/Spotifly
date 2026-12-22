@@ -9,8 +9,7 @@ import SwiftUI
 
 /// The start page, in the redesign's four sections (`plans/done/redesign-home.md`).
 ///
-/// "Zuletzt gehört" is one shelf of Spotify's own `home` page, the one that lists the contexts
-/// last played; the top tracks and artists come from `userTopContent`, a range at a time; the
+/// "Zuletzt gehört" is the contexts last played, from spclient's `recently-played`; the top tracks and artists come from `userTopContent`, a range at a time; the
 /// playlists are the library's.
 struct StartpageView: View {
     @Environment(AppStore.self) private var store

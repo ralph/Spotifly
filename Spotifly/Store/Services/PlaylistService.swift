@@ -129,6 +129,21 @@ final class PlaylistService {
         }
     }
 
+    /// Puts in the store the playlists it does not hold yet, read for what a card shows: details,
+    /// the owner's name, and a mosaic where there is no cover. One that cannot be read is left
+    /// out, as an album or artist Spotify has none of is.
+    func ensurePlaylistsListed(ids: [String]) async {
+        let missing = ids.filter { store.playlists[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let api = spclientAPI
+        let details = await concurrentValues(for: missing) { try? await api.playlist(id: $0, length: 0).details }
+        let names = await ownerNames(for: details.values.compactMap(\.ownerUsername))
+        store.upsertPlaylists(details.map { id, details in
+            Playlist(rootlist: details, id: id, ownerName: details.ownerUsername.flatMap { names[$0] })
+        })
+        makeMosaics(for: details.map { ($0.key, $0.value) })
+    }
+
     /// The display names of playlist owners, for the session. An owner whose profile did not
     /// answer is named by the id, as Spotifast does, and not asked again.
     private var knownOwnerNames: [String: String] = [:]

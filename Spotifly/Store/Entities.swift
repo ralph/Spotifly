@@ -324,6 +324,20 @@ enum HomeItem: Identifiable, Hashable, Encodable {
         case let .artist(id): "artist:\(id)"
         }
     }
+
+    /// The item a context uri names, kind-checked: Liked Songs (`spotify:collection:tracks`), a
+    /// station or a podcast has no page here, and Favorites is a section of its own.
+    init?(uri: String) {
+        if let id = SpotifyURI.id(from: uri, kind: "album") {
+            self = .album(id)
+        } else if let id = SpotifyURI.id(from: uri, kind: "playlist") {
+            self = .playlist(id)
+        } else if let id = SpotifyURI.id(from: uri, kind: "artist") {
+            self = .artist(id)
+        } else {
+            return nil
+        }
+    }
 }
 
 // MARK: - User Profile
