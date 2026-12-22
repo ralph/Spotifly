@@ -357,3 +357,21 @@
 "soloist.error.expired" = "Spotify's Soloist build has expired. Try again later.";
 "soloist.error.no_key" = "Enter your Soloist key.";
 "soloist.error.keeps_stopping" = "Soloist keeps stopping. Check the key, and enter it again.";
+
+/* Search and top content through the listener's own Web API app */
+"webapi.section" = "Your Own Spotify App";
+"webapi.footer" = "Search and your top tracks and artists then run on Spotify's official Web API, through an app you register yourself. Create one at developer.spotify.com/dashboard with the redirect URI de.rvdh.spotifly://callback, then paste its client ID here.";
+"webapi.client_id" = "Client ID";
+"webapi.client_id.prompt" = "From the Spotify dashboard";
+"webapi.status" = "Status";
+"webapi.sign_in" = "Connect";
+"webapi.sign_out" = "Disconnect";
+"webapi.connected" = "Connected";
+"webapi.open_dashboard" = "Open Dashboard";
+"webapi.error.client_id" = "A client id is 32 characters, 0–9 and a–f, as the dashboard shows it.";
+"webapi.error.not_set_up" = "No Web API app is connected.";
+"webapi.error.needs_own_app" = "Spotify no longer answers this search for Spotifly. Connect your own Spotify app in Settings → General to search again.";
+"webapi.error.cancelled" = "Sign-in was cancelled.";
+"webapi.error.other_account" = "That sign-in was for another Spotify account than the one signed in to Spotifly.";
+"webapi.error.sign_in_again" = "Spotify ended the connection to your app. Connect it again in Settings → General.";
+"webapi.error.rate_limited" = "Spotify is limiting requests from your app. Try again in a moment.";

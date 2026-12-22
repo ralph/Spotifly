@@ -42,7 +42,8 @@ debugLog("SpclientAPI", "[GET] \(urlString)")
 
 **A track can have two ids.** When a recording is not playable in the account's market,
 Spotify substitutes one that is — a different `id` and `uri` for what a listener would call
-the same song. Spotify's Web API, which the app no longer calls, names both, returning the
+the same song. Spotify's Web API, which the app calls only for search and the top lists, and
+only once the listener connected their own app (`WebAPI/`), names both, returning the
 substitute as `id` and the id you asked for under `linked_from`. Which one you get depends
 on the endpoint and on `market`.
 
@@ -104,8 +105,10 @@ literally. That is the reading, not a certainty: the library was not re-snapshot
 **There is more than one track-shaped response**, which is the part that bites. Pathfinder
 answers with its own shape for search results and the top tracks and artists, and spclient's
 metadata has its own (album and artist pages, playlist rows and Liked Songs are hydrated
-through it); each has its own `Track` initializer in
-`PartnerAPI/PathfinderEntities.swift` or `PartnerAPI/SpclientEntities.swift`. The failure
+through it), and the Web API has a third for the same search and top lists once the listener's
+own app is connected; each has its own `Track` initializer in
+`PartnerAPI/PathfinderEntities.swift`, `PartnerAPI/SpclientEntities.swift` or
+`WebAPI/WebAPIEntities.swift`. The failure
 mode is a hand-written conversion that reintroduces an original id from somewhere: the
 request looks correct and the store is wrong.
 

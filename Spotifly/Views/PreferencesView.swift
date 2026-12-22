@@ -16,7 +16,7 @@ struct PreferencesView: View {
         TabView {
             Tab("preferences.general", systemImage: "gearshape") {
                 GeneralSettingsView()
-                    .settingsPage(height: 90)
+                    .settingsPage(height: 290)
             }
 
             Tab("preferences.playback", systemImage: "speaker.wave.3") {
@@ -62,9 +62,65 @@ private struct GeneralSettingsView: View {
                 }
             }
             .pickerStyle(.segmented)
+            WebAPISection()
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
+    }
+}
+
+/// The listener's own Web API app, which search and the top tracks and artists run on once it
+/// is connected (`WebAPIAccount`).
+private struct WebAPISection: View {
+    private let account = WebAPIAccount.shared
+    @State private var clientId = ""
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            if account.isSetUp {
+                LabeledContent("webapi.client_id") {
+                    Text(verbatim: account.tokens?.clientId ?? "")
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                LabeledContent("webapi.status") {
+                    HStack {
+                        // A dot and grey text, so the state does not read as a second button.
+                        Image(systemName: "circle.fill")
+                            .imageScale(.small)
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
+                        Text("webapi.connected")
+                            .foregroundStyle(.secondary)
+                        Button("webapi.sign_out") { account.signOut() }
+                            .padding(.leading, 8)
+                    }
+                }
+            } else {
+                HStack {
+                    TextField("webapi.client_id", text: $clientId, prompt: Text("webapi.client_id.prompt"))
+                        .textContentType(.none)
+                        .autocorrectionDisabled()
+                    if account.isSigningIn {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Button("webapi.sign_in") {
+                        Task { await account.signIn(clientId: clientId) }
+                    }
+                    .disabled(account.isSigningIn || WebAPIAccount.clientId(from: clientId) == nil)
+                }
+                Button("webapi.open_dashboard") { openURL(WebAPIAccount.dashboardURL) }
+            }
+            if let failure = account.failure {
+                Text(verbatim: failure)
+                    .foregroundStyle(.red)
+            }
+        } header: {
+            Text("webapi.section")
+        } footer: {
+            Text("webapi.footer")
+        }
     }
 }
 
