@@ -10,6 +10,9 @@ import Foundation
 import Testing
 
 /// Trimmed from a real `user-profile-view/v3/profile/<username>` response, 2026-12-22.
+/// The account that profile is for, which the grant names.
+private let username = "qixixbr0ox6sik6jc6bkv6y6y"
+
 private let profileJSON = Data(#"{"uri":"spotify:user:qixixbr0ox6sik6jc6bkv6y6y","name":"llralphj","image_url":"https://i.scdn.co/image/ab6775700000ee8502b798954e4ff99a4c8a1564","is_current_user":true}"#.utf8)
 
 /// Counts what each client was asked for, and answers.
@@ -53,7 +56,7 @@ private func makeService(_ calls: Calls) -> (PlaylistService, AppStore) {
     let store = AppStore()
     let service = PlaylistService(
         store: store,
-        spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
+        spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }),
     )
     return (service, store)
 }
@@ -264,7 +267,7 @@ struct PlaylistLibraryWriteTests {
         let (service, store) = makeService(calls)
 
         let decoded = try JSONDecoder().decode(SpclientProfile.self, from: profileJSON)
-        store.setUserProfile(UserProfile(spclient: decoded, username: "qixixbr0ox6sik6jc6bkv6y6y"))
+        store.setUserProfile(UserProfile(spclient: decoded, username: username))
 
         try await service.followPlaylist(playlistId: "p1")
 
@@ -317,7 +320,7 @@ struct ProfileServiceTests {
         let calls = Calls()
         let held = AsyncGate()
         let store = AppStore()
-        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { request in
+        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: username, transport: { request in
             let answer = calls.answer(request)
             if request.httpMethod != "OPTIONS", calls.profileRequests == 1 {
                 await held.entered()
@@ -344,7 +347,7 @@ struct ProfileServiceTests {
         let store = AppStore()
         let service = ProfileService(
             store: store,
-            spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
+            spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }),
             pause: { _ in await Task.yield() },
         )
 
@@ -364,7 +367,7 @@ struct ProfileServiceTests {
         let store = AppStore()
         let service = ProfileService(
             store: store,
-            spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
+            spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }),
             pause: { _ in
                 await held.entered()
                 await held.wait()
@@ -387,7 +390,7 @@ struct ProfileServiceTests {
         let pauses = MainActorCounter()
         let service = ProfileService(
             store: AppStore(),
-            spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
+            spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }),
             pause: { _ in
                 await MainActor.run { pauses.count += 1 }
                 await Task.yield()
@@ -404,7 +407,7 @@ struct ProfileServiceTests {
 
     @Test func `the session's load is one load`() async {
         let calls = Calls()
-        let service = ProfileService(store: AppStore(), spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }))
+        let service = ProfileService(store: AppStore(), spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }))
 
         await service.loadForSession()
         await service.loadForSession()
@@ -414,7 +417,7 @@ struct ProfileServiceTests {
 
     @Test func `a reload asks even with a profile in the store`() async throws {
         let calls = Calls()
-        let service = ProfileService(store: AppStore(), spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }))
+        let service = ProfileService(store: AppStore(), spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }))
 
         try await service.reload()
         try await service.reload()
@@ -429,7 +432,7 @@ struct OwnProfileTests {
     @Test func `the profile carries what the Web API used to`() async throws {
         let calls = Calls()
         let store = AppStore()
-        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }))
+        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: username, transport: { calls.answer($0) }))
 
         try await service.reload()
 

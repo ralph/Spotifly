@@ -601,10 +601,10 @@ nonisolated struct SpclientAPI: Sendable {
         try await profile(id: id).name
     }
 
-    /// The signed-in listener: the username the grant names, and the profile it has.
-    func ownProfile() async throws -> (username: String, profile: SpclientProfile) {
+    /// The signed-in listener, under the username the grant names.
+    func ownProfile() async throws -> UserProfile {
         let username = try await requireUsername()
-        return try await (username, profile(id: username))
+        return try await UserProfile(spclient: profile(id: username), username: username)
     }
 
     /// A user's public profile, without the playlists, artists and episodes it can list.
