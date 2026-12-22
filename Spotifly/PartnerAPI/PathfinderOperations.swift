@@ -71,20 +71,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         sha256Hash: "d520014e748f9ea44f7707d8df1819867ac1205e8b7f3e28f22fe5fc858921b1",
     )
 
-    /// Spotify's own start page: a greeting and a list of titled shelves.
-    ///
-    /// Shared with `homeSection` and `homePinnedSections`. This replaced `23e37f2e…`, the
-    /// document the decoders in `PathfinderHome.swift` were written against, and the swap was
-    /// re-measured rather than assumed, because a different stored document can select different
-    /// fields: on 2026-09-29 both answered the same 31 sections with the same 16 albums, 17
-    /// artists, 76 playlists and 20 list entities, every decoded field present in the same
-    /// places. The new document only adds `isPreRelease` and `preReleaseEndDateTime` to shelf
-    /// items and a highlight colour to `homeChips`.
-    static let home = PathfinderOperation(
-        name: "home",
-        sha256Hash: "5fb7da7a03ee2776c0670856609cb85a189a3cecc36cc160b91cde79063b9cf1",
-    )
-
     /// The listener's most played tracks and artists over a time range, which the web player's
     /// profile page shows. Captured from its network tab on 2026-10-21.
     static let userTopContent = PathfinderOperation(

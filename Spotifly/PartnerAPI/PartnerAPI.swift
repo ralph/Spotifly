@@ -134,32 +134,10 @@ nonisolated struct PartnerAPI: Sendable {
         try await query(.userTopContent, variables: PathfinderTopContentVariables(range: range, limit: limit))
     }
 
-    /// The start page, in one request.
-    ///
-    /// Everything the shelves draw arrives inline — names, cover art, artists — so this is the
-    /// whole page rather than an index into it. That is the real saving over what it replaced:
-    /// `/me/player/recently-played` named its items by uri only, so the strip cost one further
-    /// request per album, playlist and artist on it.
-    ///
-    /// Throws `emptyPayload` when Spotify answers `GenericError`, which it does with HTTP 200
-    /// and an otherwise well-formed body.
-    func home() async throws -> PathfinderHome {
-        let response: PathfinderHomeResponse = try await query(
-            .home,
-            variables: PathfinderHomeVariables(),
-        )
-
-        guard let home = response.home, !home.isError else {
-            throw PartnerAPIError.emptyPayload
-        }
-
-        return home
-    }
-
     // MARK: - Transport
 
-    /// Generic over the whole envelope rather than over a search payload: `home` answers
-    /// with `data.home`, not `data.searchV2`, so the shape below `data` is the
+    /// Generic over the whole envelope rather than over a search payload: `userTopContent` answers
+    /// with `data.me`, not `data.searchV2`, so the shape below `data` is the
     /// operation's business. Search call sites name `PathfinderResponse<…>` and are unchanged.
     ///
     /// A failure that may pass is asked for again, unless the operation says not to; see
