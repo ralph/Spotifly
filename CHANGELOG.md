@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
 ### Added
 - **Search and the top tracks and artists can run on the listener's own Spotify app.** Settings → General → Your Own Spotify App takes the client id of an app registered at developer.spotify.com with the redirect URI `de.rvdh.spotifly://callback`, and Connect signs in through the system's web sign-in sheet (`ASWebAuthenticationSession`, PKCE, scopes `user-read-private` and `user-top-read`). The grant must be for the account signed in to Spotifly; its tokens are kept in the keychain and refreshed, and a refused refresh disconnects it. Once connected, search runs on `/v1/search` (all four kinds in one request, ten of each, more by offset, `market=from_token`) and the start page's top lists on `/v1/me/top/{tracks,artists}`; pathfinder is used otherwise. A search pathfinder refuses (403) asks for the app. Live-tested on 2026-12-22 with a token from the same app: three searches in 0.29 to 0.37 s, "The Letter" under its market id as before, more albums, and the three top ranges. In the app, too: connecting through the sheet, search with more songs, the top lists, the connection surviving a relaunch, disconnecting and connecting again. Plan: `plans/done/move-off-pathfinder.md`, step 6.
 
