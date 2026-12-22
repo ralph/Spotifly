@@ -46,6 +46,22 @@ struct ArtistPageTests {
         #expect(!paths.values.contains { $0.hasSuffix("47b2662d1bc34c9e862ffd8d4087d819") })
     }
 
+    @Test func `a release the store already knows with its type and date is not read again`() async throws {
+        let store = AppStore()
+        store.upsertAlbums([Album(
+            id: "0A88p2r8PWnWGvWjzAnUrV", name: "Harder, Better, Faster, Stronger", uri: "spotify:album:0A88p2r8PWnWGvWjzAnUrV",
+            images: ImageSet(variants: []), releaseDate: "2001-10-13", albumType: "single",
+            artistId: daftPunk, artistName: "Daft Punk", detailsLoaded: false,
+        )])
+        let paths = Recorder<String>()
+        let service = ArtistService(store: store, spclientAPI: metadataSpclient(metadata, paths: paths))
+
+        try await service.ensureArtistLoaded(artistId: daftPunk)
+
+        #expect(store.artistAlbumIds[daftPunk] == ["4m2880jivSbbyEGAKfITCa", "0A88p2r8PWnWGvWjzAnUrV"])
+        #expect(!paths.values.contains { $0.hasSuffix("1325d08b791046d78e89247faf36808b") })
+    }
+
     @Test func `an artist Spotify has none of is not found`() async {
         let service = ArtistService(store: AppStore(), spclientAPI: metadataSpclient([:]))
 
