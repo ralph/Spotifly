@@ -150,8 +150,9 @@ It is cheap, if it is ever needed:
 1. Connect: take `requested_uri` when a row has it, else `uri`. Keep the raw `uri` and the `uid`
    for commands that name a queue row.
 2. Lists and writes: use ids as they come. This is what #263 and #264 already do.
-3. Hearts on search results and recently played songs, which can name a substitute: map the
-   library's substitutes back to its saved ids, from `alternative` in one batch. Optional.
+3. Hearts on search results and top tracks, which can name a substitute: map the library's
+   substitutes back to its saved ids, from `alternative` in one batch. Optional; see "What it
+   means for the store".
 4. Load metadata through `extended-metadata`. Independent of ids; it answers the cost noted in
    #263, where 1007 rows took 4.4 s.
 
@@ -163,7 +164,81 @@ not carry over: only playlists Spotify lets the app read (an editorial one answe
 followed ones worked), no artist top tracks (403), and no `requested_uri` for the playing track.
 Soloist's WebSocket could supply that one on this Mac.
 
+### What it means for the store
+
+Read on 2026-12-22, all of `Store/` and every reader and writer of a track id. The store's shape
+fits the rule: each table and list keeps the id its source named, and those are saved ids.
+**The wrong id enters in one place, the player**, and both ids are needed only there.
+
+| Part | Id today | With the rule |
+|---|---|---|
+| `tracks` | the id asked for, from every source | no change. A song and its substitute are two entries, each with its own album |
+| `savedTrackIds`, `favoriteAddedAt` | saved id (325 rows, 325 different ids) | no change |
+| `favoriteTrackIds`, `resolvedFavoriteTrackIds` | whichever id was asked about; the check is literal | no change; the bar then asks about the saved id |
+| `Playlist.items`, `Album.trackIds` | saved id, playlist rows with a uid | no change |
+| `SearchResults`, `topContent` | mostly playable ids | no change; hearts are the optional step |
+| `homeSections` | albums, playlists and artists only | not affected |
+| `TrackService.unavailableTrackIds` | the id asked for | no change |
+| `PlayerModel.playback`, `queue`, `queueEntries` | the cluster's `uri`: a substitute for the current track, and for every row while the web player plays | **saved id from `requested_uri`, and the raw `uri` beside it** |
+
+#### Step 1, needed: both ids in the queue's rows
+
+- `QueueItem` and `QueueEntry` carry the saved id, which the store is asked with, and the
+  device's own `uri`, which only `skip_next` to a row sends back. `Queue.nextRows` takes that uri
+  from the store's track today, so changing the id alone would send the web player a uri it did
+  not list. Whether it would accept one is not measured.
+- `PlaybackState.trackUri` becomes the saved uri. Nothing needs the raw one there.
+- `requested_uri` is used only when it names a track; otherwise `uri` stands.
+
+What follows from it, without a further change:
+
+- the playing row is marked in albums, playlists and Liked Songs
+- the bar's heart and the row's heart are about the same entry
+- "add to playlist", song radio and "go to album" in the bar's menu use the song that was
+  started; today they use the substitute, so its id goes into the playlist
+- no second metadata request, and no change of cover or spelling, when a queued song starts:
+  the row and the current track are one entry. The length shown stays the cluster's
+- a double-click on an earlier queue row names a track the context holds. While the web player
+  plays, it names the substitute without an index today, which on Soloist played an extra track
+
+#### Step 2, optional: the substitute as a field of `Track`
+
+`substituteId: String?` on `Track`, filled from `alternative`. The direction says which is which:
+the key is the saved id, the field is what plays for it. Nil means none, or not known.
+
+It would light the heart on a search result whose saved recording is another one. A third of the
+library (108 of 325) is saved under an id that is not the one that plays. It costs more than the
+field:
+
+- `upsertTracks` replaces whole entries, and neither search names a substitute, so it would have
+  to keep a known one, as `upsertAlbum` keeps what a summary leaves out
+- the way back is not one to one: 3 of the 105 substitutes stand for two saved songs each, and 9
+  songs are saved under both ids. Un-hearting a search result has to remove all of them
+- it is complete only once all of Liked Songs is loaded, which happens today when Favorites opens.
+  With `extended-metadata` the 325 tracks take one request
+- without spclient nothing names the substitute, so hearts would fall back to today's behaviour
+
+So it belongs after the batch request, as a change of its own.
+
+#### Not recommended: both ids on every row, or one merged entry
+
+Lists, the library and writes know one id, so a second one beside each row would be empty or need
+a lookup. Merging the two entries would lose which album a song was saved from; album names differ
+in 41 of the 108 pairs.
+
+#### Comments and tests that say the old rule
+
+`AppStore` (`loadLibraryPage`, `setSavedTrackIds`, `appendSavedTrackIds`), `Entities`
+(`SearchResults`, `uniqued()`, `PaginationState.advance`), `TrackTableRow.isPlaying`,
+`TrackService.toggleFavorite` and `loadAllFavorites`, the headers of `SpclientEntities`,
+`PathfinderEntities`, `WebAPIEntities` and `WebAPIClient`, and the test names in
+`SpotiflyTests`. The deduplication itself stays: a playlist or a queue can hold one song twice.
+
 ### Not measured
+
+- whether albums have a substitute of their own, and so whether a saved album can be missed in
+  search the same way
+- `skip_next` to a row by its saved id while the web player plays
 
 - phone, desktop app and librespot-based speakers as the playing device. librespot's source has
   no `requested_uri`; the fallback to `uri` covers a device that sends none
@@ -178,5 +253,6 @@ a playlist, on Soloist and on the web player:
 
 - the row is marked as playing, and the bar's heart is lit
 - the heart takes that entry out and puts it back, with no second entry in the library
-- a double-click on a queue row plays that row on both devices
+- a double-click on a queue row, before and after the current one, plays that row on both devices
+- "add to playlist" from the bar adds the saved id
 - unit tests decode a recorded cluster of each device
