@@ -19,8 +19,8 @@ private let likedTrackJSON = [
 ]
 
 /// A spclient with that page and those tracks.
-private func likedSongsSpclient(paths: Recorder<String> = Recorder()) -> SpclientAPI {
-    metadataSpclient(likedTrackJSON, paths: paths) { path in
+private func likedSongsSpclient() -> SpclientAPI {
+    metadataSpclient(likedTrackJSON) { path in
         guard path.hasSuffix("playlist/v2/playlist/37i9dQZF1F5p3rmiWPIYgZ") else { return nil }
         return (Data(likedSongsJSON.utf8), httpResponse(200))
     }
@@ -54,11 +54,20 @@ struct LikedSongsTests {
     /// The same playlist for every account, which is also what the favorites view plays: any
     /// other list here would page one order and play another.
     @Test func `Liked Songs is asked for as its playlist, one page at a time`() async throws {
-        let paths = Recorder<String>()
-        let page = try await likedSongsSpclient(paths: paths).likedSongsPage(offset: 50)
+        let sent = Recorder<URL>()
+        let api = spclientAPI { request in
+            if let url = request.url, request.httpMethod != "OPTIONS" { sent.record(url) }
+            return (Data(likedSongsJSON.utf8), httpResponse(200))
+        }
+        let page = try await api.likedSongsPage(offset: 50)
 
         #expect(page.length == 325)
-        #expect(paths.values == ["/playlist/v2/playlist/37i9dQZF1F5p3rmiWPIYgZ"])
+        let url = try #require(sent.values.first)
+        let query = Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        #expect(sent.values.count == 1)
+        #expect(url.path == "/playlist/v2/playlist/37i9dQZF1F5p3rmiWPIYgZ")
+        #expect(query["from"] == "50")
+        #expect(query["length"] == String(LikedSongs.pageLimit))
         #expect(page.rows.first?.addedAt == Date(timeIntervalSince1970: 1_796_466_063))
     }
 }
