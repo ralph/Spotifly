@@ -77,12 +77,16 @@ final class SoloistEngine {
 
     nonisolated static let outputDeviceKey = "soloistOutputDevice"
 
+    private(set) var volumeNormalization = VolumeNormalization.stored
+
     private var process: Process?
     private var socket: URLSessionWebSocketTask?
     private var isStarting = false
     private var restartsInARow = 0
-    /// Set by a restart onto another device while Soloist played, until it is logged in again.
+    /// Set by a restart with other options while Soloist played, until it plays again.
     private var playsOnWhenReady = false
+    /// Whether Soloist plays, by its own word: Spotify's cluster says so a second or two later.
+    private var isPlaying = false
     private var watchesOutputs = false
 
     private init() {}
@@ -203,6 +207,7 @@ final class SoloistEngine {
             "-C", Self.root.appending(path: "cache").path,
             "-z", "512",
             "-w", "127.0.0.1:0",
+            "--volume-normalization", volumeNormalization.rawValue,
         ] + Self.outputArguments(outputDevice)
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
@@ -263,6 +268,7 @@ final class SoloistEngine {
         socket?.cancel()
         socket = nil
         playsOnWhenReady = false
+        isPlaying = false
         playingQuality = nil
         guard let process else { return }
         self.process = nil
@@ -410,13 +416,18 @@ final class SoloistEngine {
         if let quality = event.audioQuality, quality != playingQuality {
             playingQuality = quality
         }
+        if let plays = event.plays {
+            isPlaying = plays
+            if plays {
+                playsOnWhenReady = false
+            }
+        }
         guard let loggedIn = event.loggedIn else { return }
         status = loggedIn ? .ready : .waitingForPairing
         if loggedIn {
             restartsInARow = 0
         }
         if loggedIn, playsOnWhenReady {
-            playsOnWhenReady = false
             playOn()
         }
     }
@@ -447,8 +458,7 @@ final class SoloistEngine {
 
     // MARK: - Output device
 
-    /// Plays on another device, or on the system output for nil. Soloist reads it only as it
-    /// starts, so a running Soloist starts again at once, and plays on if it was playing.
+    /// Plays on another device, or on the system output for nil.
     func chooseOutput(_ uid: String?) async {
         #if DEBUG
             if DemoLibrary.isOn { return }
@@ -457,15 +467,30 @@ final class SoloistEngine {
         outputDevice = uid
         UserDefaults.standard.set(uid, forKey: Self.outputDeviceKey)
         debugLog("Soloist", "Output: \(uid ?? "system output")")
+        await restart()
+    }
+
+    func chooseVolumeNormalization(_ choice: VolumeNormalization) async {
+        guard choice != volumeNormalization else { return }
+        volumeNormalization = choice
+        UserDefaults.standard.set(choice.rawValue, forKey: VolumeNormalization.key)
+        debugLog("Soloist", "Volume normalization: \(choice.rawValue)")
+        await restart()
+    }
+
+    /// Soloist reads its options only as it starts, so for a changed one a running Soloist starts
+    /// again at once, and plays on if it was playing.
+    private func restart() async {
         // A start in progress, an earlier choice's included, would fail if its process were
-        // stopped under it; once it is done, this one restarts onto the latest choice.
+        // stopped under it; once it is done, this one restarts with the latest choice.
         while isStarting {
             try? await Task.sleep(for: .milliseconds(100))
         }
         guard process != nil else { return }
-        let wasPlaying = PlayerModel.shared.isPlayingHere && PlayerModel.shared.playback?.isPlaying == true
+        // Another change just before this one may have left it still to play on.
+        let playsOn = playsOnWhenReady || isPlaying
         await stop()
-        playsOnWhenReady = wasPlaying
+        playsOnWhenReady = playsOn
         await start()
     }
 
@@ -499,13 +524,23 @@ final class SoloistEngine {
 }
 
 /// The parts of Soloist's socket messages the engine reads: `auth_state` says whether it is
-/// paired, and `playback_state`, sent on every change, what quality it plays.
+/// paired, and `playback_state`, sent on every change, whether it plays and at what quality.
 nonisolated struct SoloistEvent: Decodable, Equatable {
     var loggedIn: Bool?
+    var status: String?
+    var isActive: Bool?
     var audioQuality: PlayingQuality?
 
     enum CodingKeys: String, CodingKey {
+        case status
+        case isActive = "is_active"
         case loggedIn = "logged_in"
         case audioQuality = "audio_quality"
+    }
+
+    /// Whether Soloist plays. It also mirrors what another device plays, as the inactive one.
+    var plays: Bool? {
+        guard let status, let isActive else { return nil }
+        return isActive && ["playing", "buffering"].contains(status)
     }
 }
