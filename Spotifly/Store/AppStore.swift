@@ -405,7 +405,9 @@ final class AppStore {
 
     /// Add track to favorites (optimistic update)
     func addTrackToFavorites(_ trackId: String) {
-        favoriteTrackIds.insert(trackId)
+        if favoriteTrackIds.insert(trackId).inserted, favoritesPagination.isLoaded {
+            favoritesPagination.total += 1
+        }
         resolvedFavoriteTrackIds.insert(trackId)
         if !savedTrackIds.contains(trackId) {
             savedTrackIds.insert(trackId, at: 0)
@@ -416,7 +418,9 @@ final class AppStore {
 
     /// Remove track from favorites (optimistic update)
     func removeTrackFromFavorites(_ trackId: String) {
-        favoriteTrackIds.remove(trackId)
+        if favoriteTrackIds.remove(trackId) != nil, favoritesPagination.isLoaded {
+            favoritesPagination.total -= 1
+        }
         resolvedFavoriteTrackIds.insert(trackId)
         savedTrackIds.removeAll { $0 == trackId }
         favoriteAddedAt[trackId] = nil
