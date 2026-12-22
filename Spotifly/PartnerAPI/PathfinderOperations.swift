@@ -72,24 +72,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         sha256Hash: "d520014e748f9ea44f7707d8df1819867ac1205e8b7f3e28f22fe5fc858921b1",
     )
 
-    /// Who the artist is: name and images. Also carries a *sample* of the discography, which
-    /// is why the full list comes from `queryArtistDiscographyAll` instead — this one returns
-    /// ten albums of fifteen and ten singles of twenty-one, and the artist page offers "show
-    /// all".
-    static let queryArtistOverview = PathfinderOperation(
-        name: "queryArtistOverview",
-        sha256Hash: "eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7",
-    )
-
-    /// Every release by an artist, in one list, with no profile beside it.
-    ///
-    /// Albums, singles and compilations are separate sections in `queryArtistOverview` and one
-    /// `all` list here — which matches what the app wants, since it shows a single album list.
-    static let queryArtistDiscographyAll = PathfinderOperation(
-        name: "queryArtistDiscographyAll",
-        sha256Hash: "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599",
-    )
-
     /// Spotify's own start page: a greeting and a list of titled shelves.
     ///
     /// Shared with `homeSection` and `homePinnedSections`. This replaced `23e37f2e…`, the
@@ -110,14 +92,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         name: "userTopContent",
         sha256Hash: "61b7353d3625780022dbc63d459eb64cd609e7e5e2a820f9160d65030efe2e15",
     )
-}
-
-/// The variables the artist operations take.
-nonisolated struct PathfinderArtistVariables: Encodable, Sendable {
-    var uri: String
-    var locale: String = ""
-    var offset: Int = 0
-    var limit: Int = 100
 }
 
 /// The variables every search operation takes.

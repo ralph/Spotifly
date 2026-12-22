@@ -12,17 +12,9 @@ nonisolated enum PartnerAPIError: Error, LocalizedError, Equatable {
     case persistedQueryNotFound(String)
     case graphQLErrors([String])
     case emptyPayload
-    /// Spotify has no such album, artist or playlist for this account. Pathfinder says so with
-    /// HTTP 200 and a union whose `__typename` is `NotFound`; measured on 2026-09-29, an id from
-    /// another market and one that never existed answer alike. An album is read from spclient,
-    /// whose metadata answers 404. Asking again gets the same
-    /// answer, so the views offer no retry; see `isRetryable(_:)`.
+    /// Spotify has no such album, artist or playlist for this account: spclient answers 404.
+    /// Asking again gets the same answer, so the views offer no retry; see `isRetryable(_:)`.
     case notFound(Entity)
-    /// Spotify answered the album, artist or playlist with a failure `__typename` other than
-    /// `NotFound`. Measured on 2026-09-29: a malformed playlist id answers HTTP 200 with
-    /// `GenericError`, "Failed to fetch playlist for uri …, status code: 400 BAD_REQUEST", which
-    /// is logged. It may be passing, so the views offer a retry.
-    case entityFailed(Entity)
 
     enum Entity: Sendable {
         case album
@@ -48,12 +40,6 @@ nonisolated enum PartnerAPIError: Error, LocalizedError, Equatable {
             String(localized: "error.artist_not_found")
         case .notFound(.playlist):
             String(localized: "error.playlist_not_found")
-        case .entityFailed(.album):
-            String(localized: "error.album_failed")
-        case .entityFailed(.artist):
-            String(localized: "error.artist_failed")
-        case .entityFailed(.playlist):
-            String(localized: "error.playlist_failed")
         }
     }
 }
@@ -88,15 +74,6 @@ private nonisolated struct PathfinderErrorEnvelope: Decodable {
     }
 
     let errors: [Failure]?
-}
-
-/// An artist union: the artist, or what Spotify answered instead of it. See
-/// `PartnerAPI.entity(_:kind:)`.
-nonisolated protocol PathfinderEntityUnion {
-    /// `Artist`, its kin such as `PreRelease`, or a failure such as `NotFound`.
-    var typename: String? { get }
-    /// What a failure says about itself.
-    var message: String? { get }
 }
 
 /// Sends persisted queries to `api-partner.spotify.com`.
@@ -148,58 +125,6 @@ nonisolated struct PartnerAPI: Sendable {
             variables: PathfinderSearchVariables(searchTerm: term, offset: offset, limit: limit),
         )
         return response.results?.playlists ?? PathfinderItems(items: [], totalCount: 0)
-    }
-
-    // MARK: - Album
-
-    // MARK: - Artist
-
-    /// Who the artist is, plus a sample of their discography.
-    func artist(id: String) async throws -> PathfinderArtistUnion {
-        try await artistUnion(.queryArtistOverview, id: id)
-    }
-
-    /// Every release by an artist. Carries no profile — pair it with `artist(id:)`.
-    func artistDiscography(id: String) async throws -> PathfinderArtistUnion {
-        try await artistUnion(.queryArtistDiscographyAll, id: id)
-    }
-
-    private func artistUnion(
-        _ operation: PathfinderOperation,
-        id: String,
-    ) async throws -> PathfinderArtistUnion {
-        let response: PathfinderArtistResponse = try await query(
-            operation,
-            variables: PathfinderArtistVariables(uri: "spotify:artist:\(id)"),
-        )
-
-        return try Self.entity(response.data?.artistUnion, kind: .artist)
-    }
-
-    /// The artist a union holds, or the error for what Spotify answered
-    /// instead.
-    ///
-    /// The failures are named, not the successes. The web player's own code switches these
-    /// unions on `PreRelease`, `PseudoPlaylist`, `RestrictedContent` and `UnknownType` besides
-    /// `Album`, `Artist` and `Playlist` (read from its bundle on 2026-09-29), so accepting only
-    /// the three would turn pages Spotify serves into errors. A kind that carries no entity is
-    /// still caught by the services, as "Spotify returned no data".
-    private static func entity<Union: PathfinderEntityUnion>(
-        _ union: Union?,
-        kind: PartnerAPIError.Entity,
-    ) throws -> Union {
-        guard let union else {
-            throw PartnerAPIError.emptyPayload
-        }
-        switch union.typename {
-        case "NotFound":
-            throw PartnerAPIError.notFound(kind)
-        case "GenericError":
-            debugLog("PartnerAPI", "\(kind) failed: \(union.message ?? "no message")")
-            throw PartnerAPIError.entityFailed(kind)
-        default:
-            return union
-        }
     }
 
     // MARK: - Home
