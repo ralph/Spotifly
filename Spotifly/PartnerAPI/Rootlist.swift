@@ -123,3 +123,12 @@ nonisolated struct SpclientProfile: Decodable, Sendable {
         case imageURL = "image_url"
     }
 }
+
+/// `recently-played/v3`: the contexts last played, with when and which track. Only the uri is read.
+nonisolated struct RecentlyPlayed: Decodable, Sendable {
+    struct Context: Decodable, Sendable {
+        let uri: String?
+    }
+
+    let playContexts: [Context]?
+}

@@ -2,26 +2,26 @@
 //  HomeService.swift
 //  Spotifly
 //
-//  The start page: one request, whatever shelves Spotify sends back.
+//  The start page: what was played last, and the listener's top tracks and artists.
 //
 
 import Foundation
 
-/// Loads Spotify's own start page.
+/// Loads the start page.
 ///
-/// **Replaces three services' worth of work with one request.** The page used to be assembled
-/// from `/me/top/artists`, `/me/top/tracks` and `/me/player/recently-played`, and the last of
-/// those named its items by uri only — so every album, playlist and artist in the recent strip
-/// cost a further request to resolve. `home` returns the shelves with their contents inline.
-///
-/// The page shows one of its shelves, the contexts last played, beside the listener's top
-/// tracks and artists, which `userTopContent` gives by time range (`plans/done/redesign-home.md`).
-/// The shelves are one request and one loading state; each range of top content is another.
+/// "Zuletzt gehört" is spclient's `recently-played`, which names the contexts by uri only, so
+/// each album, artist and playlist is read for what its card shows, all at once. The top tracks
+/// and artists come from pathfinder's `userTopContent` by time range
+/// (`plans/done/redesign-home.md`), which nothing else serves. The row is one loading state;
+/// each range of top content is another.
 @MainActor
 @Observable
 final class HomeService {
     private let store: AppStore
+    /// The top tracks and artists, which only pathfinder serves.
     private let partnerAPI: PartnerAPI
+    /// The contexts last played, and what they are.
+    private let spclientAPI: SpclientAPI
 
     /// In-flight load. Stored so concurrent callers await the same one, and — because it is an
     /// unstructured Task — so the load survives cancellation of the caller's `.task`. Mirrors
@@ -47,9 +47,13 @@ final class HomeService {
     /// How many top tracks and artists a range lists.
     private static let topContentLimit = 10
 
-    init(store: AppStore, partnerAPI: PartnerAPI = PartnerAPI()) {
+    /// How many contexts the "Zuletzt gehört" row shows at most.
+    private static let recentLimit = 20
+
+    init(store: AppStore, partnerAPI: PartnerAPI = PartnerAPI(), spclientAPI: SpclientAPI = SpclientAPI()) {
         self.store = store
         self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
     }
 
     /// Loads the page, or awaits the load already running. Does nothing once loaded unless
@@ -129,22 +133,61 @@ final class HomeService {
 
     private func performLoad() async {
         do {
-            let page = try await HomePage(pathfinder: partnerAPI.home())
+            let uris = try await spclientAPI.recentlyPlayed(limit: Self.recentLimit)
+            let items: [HomeItem] = uris.compactMap { uri in
+                // Kind-checked: Liked Songs (`spotify:collection:tracks`), a podcast or a user's
+                // collection has no page here, and the app has a Favorites section of its own.
+                if let id = SpotifyURI.id(from: uri, kind: "album") { return .album(id) }
+                if let id = SpotifyURI.id(from: uri, kind: "playlist") { return .playlist(id) }
+                if let id = SpotifyURI.id(from: uri, kind: "artist") { return .artist(id) }
+                return nil
+            }
+            let albumIds = items.compactMap { if case let .album(id) = $0 { id } else { nil } }
+            let artistIds = items.compactMap { if case let .artist(id) = $0 { id } else { nil } }
+            let playlistIds = items.compactMap { if case let .playlist(id) = $0 { id } else { nil } }
+            async let albums = spclientAPI.albumEntities(ids: albumIds)
+            async let artists = spclientAPI.artistEntities(ids: artistIds)
+            async let playlists = Self.playlists(ids: playlistIds, api: spclientAPI)
+            let (albumsById, artistsById, playlistsById) = try await (albums, artists, playlists)
 
             try Task.checkCancellation()
 
-            // Entities before shelves: a shelf holds ids, and an id the store has no entity for
-            // is a card that cannot draw.
-            store.upsertAlbums(page.albums)
-            store.upsertPlaylists(page.playlists)
-            store.upsertArtists(page.artists)
-            store.setHomePage(sections: page.sections)
+            // Entities before the shelf: it holds ids, and an id the store has no entity for is a
+            // card that cannot draw. A playlist with no cover of its own keeps the mosaic the
+            // library list made for it.
+            store.upsertAlbums(Array(albumsById.values))
+            store.upsertArtists(Array(artistsById.values))
+            store.upsertPlaylists(playlistsById.values.map { playlist in
+                var playlist = playlist
+                if playlist.images.isEmpty, let images = store.playlists[playlist.id]?.images {
+                    playlist.images = images
+                }
+                return playlist
+            })
+            let shown = items.filter { item in
+                switch item {
+                case let .album(id): albumsById[id] != nil
+                case let .artist(id): artistsById[id] != nil
+                case let .playlist(id): playlistsById[id] != nil
+                }
+            }
+            store.setHomePage(sections: [HomeSection(id: "recently-played", title: nil, items: shown, isRecentlyPlayed: true)])
 
             store.hasLoadedHome = true
         } catch is CancellationError {
             // A superseded load leaves the page as it was rather than reporting a failure.
         } catch {
             store.homeErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Each playlist's details and its owner's name, read at once. A playlist that cannot be
+    /// read is left out, as an album or artist Spotify has none of is.
+    private static func playlists(ids: [String], api: SpclientAPI) async -> [String: Playlist] {
+        let details = await concurrentValues(for: ids) { try? await api.playlist(id: $0, length: 0).details }
+        let names = await concurrentValues(for: Set(details.values.compactMap(\.ownerUsername))) { try? await api.userName(id: $0) }
+        return details.reduce(into: [:]) { playlists, entry in
+            playlists[entry.key] = Playlist(rootlist: entry.value, id: entry.key, ownerName: entry.value.ownerUsername.flatMap { names[$0] })
         }
     }
 }

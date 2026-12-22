@@ -115,7 +115,7 @@ final class PlaylistService {
         Task {
             for start in stride(from: 0, to: wanted.count, by: Self.mosaicsAtOnce) {
                 let wave = wanted[start ..< min(start + Self.mosaicsAtOnce, wanted.count)]
-                let made = await Self.values(for: wave.map(\.id)) { id in
+                let made = await concurrentValues(for: wave.map(\.id)) { id in
                     try? await PlaylistMosaic.images(playlistId: id, api: api)
                 }
                 for (id, details) in wave {
@@ -141,28 +141,11 @@ final class PlaylistService {
         }
         let unknown = Array(Set(owners).subtracting(knownOwnerNames.keys))
         let api = spclientAPI
-        let found = await Self.values(for: unknown) { try? await api.userName(id: $0) }
+        let found = await concurrentValues(for: unknown) { try? await api.userName(id: $0) }
         for owner in unknown {
             knownOwnerNames[owner] = found[owner] ?? owner
         }
         return knownOwnerNames
-    }
-
-    /// Runs `fetch` for every key at once and collects the answers that came back.
-    private nonisolated static func values<Value: Sendable>(
-        for keys: [String],
-        _ fetch: @escaping @Sendable (String) async -> Value?,
-    ) async -> [String: Value] {
-        await withTaskGroup(of: (String, Value?).self) { group in
-            for key in keys {
-                group.addTask { await (key, fetch(key)) }
-            }
-            var values: [String: Value] = [:]
-            for await (key, value) in group {
-                values[key] = value
-            }
-            return values
-        }
     }
 
     /// Load more playlists (pagination)
