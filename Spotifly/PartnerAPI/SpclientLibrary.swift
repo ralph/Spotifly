@@ -13,7 +13,9 @@ import Foundation
 /// `SINGLE`, `COMPILATION` or `EP`, `date` gives as much of `year`, `month` and `day` as Spotify
 /// knows, and `disc` lists each disc's tracks by gid only, with no names or durations.
 nonisolated struct SpclientAlbum: Decodable, Sendable {
-    struct Date: Decodable, Sendable {
+    /// Not `PathfinderReleaseDate`: this names no precision, and a missing day or month is the
+    /// precision, where pathfinder's reads a date without one as a year.
+    struct ReleaseDate: Decodable, Sendable {
         let year: Int?
         let month: Int?
         let day: Int?
@@ -38,7 +40,7 @@ nonisolated struct SpclientAlbum: Decodable, Sendable {
     let name: String?
     let artist: [SpclientTrack.Artist]?
     let type: String?
-    let date: Date?
+    let date: ReleaseDate?
     let disc: [Disc]?
     let coverGroup: SpclientTrack.Album.CoverGroup?
 

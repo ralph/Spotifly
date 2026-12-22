@@ -226,43 +226,41 @@ nonisolated struct SpclientAPI: Sendable {
     /// absent id and stops asking for it: a request that failed for a reason that might not
     /// recur must not be recorded as a track that does not exist.
     func tracks(ids: [String]) async throws -> [String: SpclientTrack] {
-        try await metadata(SpclientTrack.self, kind: "track", ids: ids)
+        try await metadataBatch(SpclientTrack.self, kind: "track", ids: ids)
     }
 
     /// Album metadata for many ids, read as `tracks(ids:)` reads tracks.
     func albums(ids: [String]) async throws -> [String: SpclientAlbum] {
-        try await metadata(SpclientAlbum.self, kind: "album", ids: ids)
+        try await metadataBatch(SpclientAlbum.self, kind: "album", ids: ids)
     }
 
     /// Artist metadata for many ids, read as `tracks(ids:)` reads tracks.
     func artists(ids: [String]) async throws -> [String: SpclientArtist] {
-        try await metadata(SpclientArtist.self, kind: "artist", ids: ids)
+        try await metadataBatch(SpclientArtist.self, kind: "artist", ids: ids)
     }
 
-    private func metadata<Entity: Decodable & Sendable>(
+    /// Up to `metadataConcurrency` reads in the air, a new one starting as each finishes, so a
+    /// slow answer holds up one slot rather than a whole wave.
+    private func metadataBatch<Entity: Decodable & Sendable>(
         _: Entity.Type,
         kind: String,
         ids: [String],
     ) async throws -> [String: Entity] {
-        guard !ids.isEmpty else { return [:] }
-
         var found: [String: Entity] = [:]
-
-        for start in stride(from: 0, to: ids.count, by: Self.metadataConcurrency) {
-            let wave = ids[start ..< min(start + Self.metadataConcurrency, ids.count)]
-
-            try await withThrowingTaskGroup(of: (String, Entity?).self) { group in
-                for id in wave {
-                    group.addTask { try await (id, metadataIfPresent(Entity.self, kind: kind, id: id)) }
-                }
-                for try await (id, entity) in group {
-                    guard let entity else { continue }
-
-                    found[id] = entity
-                }
+        try await withThrowingTaskGroup(of: (String, Entity?).self) { group in
+            var pending = ids.makeIterator()
+            func startNext() {
+                guard let id = pending.next() else { return }
+                group.addTask { try await (id, metadataIfPresent(Entity.self, kind: kind, id: id)) }
+            }
+            for _ in 0 ..< Self.metadataConcurrency {
+                startNext()
+            }
+            for try await (id, entity) in group {
+                found[id] = entity
+                startNext()
             }
         }
-
         return found
     }
 
@@ -633,9 +631,18 @@ nonisolated struct SpclientAPI: Sendable {
         return found
     }
 
+    /// The ids of the saved albums, saved tracks or followed artists (`kind` is `album`, `track`
+    /// or `artist`), newest first. The service keeps each set by uri, with the second each item
+    /// was saved.
+    func savedIds(kind: String) async throws -> [String] {
+        try await libraryItems(set: LibraryCollection.set(of: "spotify:\(kind):"))
+            .sorted { $0.addedAt > $1.addedAt }
+            .compactMap { SpotifyURI.id(from: $0.uri, kind: kind) }
+    }
+
     /// Everything in one of the library's sets, `collection` (saved tracks and albums) or
     /// `artist` (followed artists), in the order the service keeps it: by uri.
-    func libraryItems(set: String) async throws -> [LibraryCollection.Item] {
+    private func libraryItems(set: String) async throws -> [LibraryCollection.Item] {
         let username = try await requireUsername()
         var items: [LibraryCollection.Item] = [], token: String?
         repeat {

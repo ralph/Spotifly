@@ -52,40 +52,26 @@ final class ArtistService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.artistsPagination) { offset in
-                // The collection lists every followed artist at once, so the first page reads
-                // the list and the pages after it are cut from it. Newest first, as Spotify's
-                // own apps show them.
+                // Newest first, as Spotify's own apps show them. See AlbumService.loadUserAlbums
+                // for why `SavedList.page` checks cancellation.
+                let page = try await self.saved.page(
+                    at: offset,
+                    readOrder: { try await self.spclientAPI.savedIds(kind: "artist") },
+                    isStored: { self.store.artists[$0] != nil },
+                    fetch: self.spclientAPI.artistEntities(ids:),
+                    store: self.store.upsertArtists,
+                )
                 if offset == 0 {
-                    let followed = try await self.spclientAPI.libraryItems(set: "artist")
-                    // See AlbumService.loadUserAlbums: a superseded run must not write.
-                    try Task.checkCancellation()
-                    self.libraryOrder = followed
-                        .sorted { $0.addedAt > $1.addedAt }
-                        .compactMap { SpotifyURI.id(from: $0.uri, kind: "artist") }
-                }
-
-                let ids = Array(self.libraryOrder.dropFirst(offset).prefix(Self.libraryPageLimit))
-                let fetched = try await self.spclientAPI.artists(ids: ids)
-                try Task.checkCancellation()
-                self.store.upsertArtists(fetched.compactMap { Artist(spclient: $0.value, id: $0.key) })
-
-                let artistIds = ids.filter { fetched[$0] != nil && self.store.artists[$0] != nil }
-                if offset == 0 {
-                    self.store.setUserArtistIds(artistIds)
+                    self.store.setUserArtistIds(page.ids)
                 } else {
-                    self.store.appendUserArtistIds(artistIds)
+                    self.store.appendUserArtistIds(page.ids)
                 }
-
-                return (ids.count, self.libraryOrder.count)
+                return (page.received, page.total)
             }
         }
     }
 
-    /// How many followed artists one page shows.
-    private static let libraryPageLimit = 50
-
-    /// The followed artists in the order shown, read from the collection at the first page.
-    private var libraryOrder: [String] = []
+    private let saved = SavedList()
 
     /// Load more artists (pagination)
     func loadMoreArtists() async throws {

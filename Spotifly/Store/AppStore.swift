@@ -304,7 +304,7 @@ final class AppStore {
     /// only cleared by the run that is still the current one: a force refresh cancels its
     /// predecessor, and the cancelled run must not clear the state its replacement just set.
     /// Second, `advance` is given the number of **entries the page held**, which `load` returns,
-    /// not the number the caller could use — a page of the library can hold folders, and a page
+    /// not the number the caller could use — a page of the playlists skips folder rows, and a page
     /// of saved tracks can name the same relinked recording twice, so advancing by the usable
     /// count would re-request the difference forever.
     ///

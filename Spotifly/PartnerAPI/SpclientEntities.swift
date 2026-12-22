@@ -47,12 +47,25 @@ extension SpclientAPI {
     /// The pair `TrackService` needs: ids that resolved map to an entity, ids Spotify has no
     /// track for are absent, and a track too incomplete to render counts as absent too.
     func trackEntities(ids: [String]) async throws -> [String: Track] {
-        let fetched = try await tracks(ids: ids)
+        try await Self.entities(tracks(ids: ids), Track.init(spclient:id:))
+    }
 
-        return fetched.reduce(into: [:]) { entities, entry in
-            guard let entity = Track(spclient: entry.value, id: entry.key) else { return }
+    /// The same for albums, without their track lists.
+    func albumEntities(ids: [String]) async throws -> [String: Album] {
+        try await Self.entities(albums(ids: ids), Album.init(spclient:id:))
+    }
 
-            entities[entry.key] = entity
+    /// The same for artists.
+    func artistEntities(ids: [String]) async throws -> [String: Artist] {
+        try await Self.entities(artists(ids: ids), Artist.init(spclient:id:))
+    }
+
+    private static func entities<Metadata, Entity>(
+        _ fetched: [String: Metadata],
+        _ make: (Metadata, String) -> Entity?,
+    ) -> [String: Entity] {
+        fetched.reduce(into: [:]) { entities, entry in
+            entities[entry.key] = make(entry.value, entry.key)
         }
     }
 }

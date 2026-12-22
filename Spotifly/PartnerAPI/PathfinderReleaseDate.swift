@@ -8,7 +8,7 @@
 import Foundation
 
 /// A release date. **The shape differs by operation**, so one decoder takes all of them:
-/// - `getAlbum` and `libraryV3`: `{isoString, precision}`;
+/// - `getAlbum`: `{isoString, precision}`;
 /// - search: `{year}`;
 /// - `queryArtistOverview`: `{day, month, year, precision}`;
 /// - `queryArtistDiscographyAll`: `{isoString, year, precision}`.

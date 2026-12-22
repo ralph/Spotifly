@@ -2,19 +2,10 @@
 //  PathfinderLibrary.swift
 //  Spotifly
 //
-//  Liked Songs as pathfinder reads it, and the orders the album list offers.
+//  Liked Songs as pathfinder reads it.
 //
 
 import Foundation
-
-/// `{ "isoString": "2026-08-13T07:12:40Z" }`, which is how this API spells every timestamp.
-nonisolated struct PathfinderTimestamp: Decodable, Sendable {
-    let isoString: String?
-
-    var date: Date? {
-        isoString.flatMap { try? Date($0, strategy: .iso8601) }
-    }
-}
 
 // MARK: - Liked Songs
 
@@ -43,21 +34,4 @@ nonisolated enum LikedSongs {
     /// One page of the favorites list. Only a page, not the whole list: the view loads more as
     /// it scrolls.
     static let pageLimit = 50
-}
-
-/// The orders the album list offers, the ones Spotify's own apps offer for it. The collection
-/// keeps albums by uri, so `AlbumService` sorts them itself.
-nonisolated enum AlbumSort: String, CaseIterable, Sendable {
-    case recentlyAdded
-    case title
-    case artist
-
-    /// What the sort menu calls it.
-    var title: LocalizedStringResource {
-        switch self {
-        case .recentlyAdded: "library.sort.recently_added"
-        case .title: "library.sort.title"
-        case .artist: "library.sort.artist"
-        }
-    }
 }
