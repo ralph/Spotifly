@@ -13,10 +13,8 @@ import Foundation
 final class TrackService {
     private let store: AppStore
 
-    /// Liked Songs, read as its playlist. Neither client takes a token: both run on the
-    /// keymaster grant and hold it themselves.
-    private let partnerAPI: PartnerAPI
-    /// Saving, removing and checking favorites: the collection service.
+    /// Liked Songs, and saving, removing and checking favorites: the playlist and collection
+    /// services.
     private let spclientAPI: SpclientAPI
 
     /// Injectable for tests; production asks the collection service which of a batch are in the library.
@@ -48,13 +46,11 @@ final class TrackService {
 
     init(
         store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
         favoriteStatusFetcher: ((_ trackIds: [String]) async throws -> [String: Bool])? = nil,
         metadataFetcher: ((_ trackIds: [String]) async throws -> [String: Track])? = nil,
     ) {
         self.store = store
-        self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
         self.favoriteStatusFetcher = favoriteStatusFetcher ?? { trackIds in
             try await spclientAPI.libraryContains(uris: trackIds.map { "spotify:track:\($0)" })
@@ -111,22 +107,31 @@ final class TrackService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.favoritesPagination) { offset in
-                let page = try await self.partnerAPI.likedSongs(offset: offset)
+                let page = try await self.spclientAPI.likedSongsPage(offset: offset)
                 // See AlbumService.loadUserAlbums: a superseded run must not write.
                 try Task.checkCancellation()
 
-                let tracks = page.tracks
-                self.store.upsertTracks(tracks)
+                let rows = page.rows.compactMap { row in
+                    SpotifyURI.id(from: row.uri, kind: "track").map { (id: $0, addedAt: row.addedAt) }
+                }
+                try await self.ensureTracksLoaded(trackIds: rows.map(\.id))
+                try Task.checkCancellation()
 
-                let trackIds = tracks.map(\.id)
+                // A row whose track did not resolve has nothing to show.
+                let trackIds = rows.map(\.id).filter { self.store.tracks[$0] != nil }
+                let addedAt = Dictionary(
+                    rows.compactMap { row in row.addedAt.map { (row.id, $0) } },
+                    // A song can be listed twice; the earlier addition stands.
+                    uniquingKeysWith: { min($0, $1) },
+                )
                 if offset == 0 {
-                    self.store.setSavedTrackIds(trackIds, addedAt: page.addedAtByTrackId)
+                    self.store.setSavedTrackIds(trackIds, addedAt: addedAt)
                 } else {
-                    self.store.appendSavedTrackIds(trackIds, addedAt: page.addedAtByTrackId)
+                    self.store.appendSavedTrackIds(trackIds, addedAt: addedAt)
                 }
                 self.store.markTracksAsFavorite(trackIds)
 
-                return (page.items?.count ?? 0, page.totalCount ?? 0)
+                return (page.rows.count, page.length ?? 0)
             }
         }
     }

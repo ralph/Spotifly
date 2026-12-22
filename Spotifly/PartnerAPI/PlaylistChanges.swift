@@ -237,6 +237,8 @@ nonisolated struct PlaylistRows: Decodable, Sendable {
     struct Row: Decodable, Sendable {
         struct Attributes: Decodable, Sendable {
             let itemId: String?
+            /// When the row was added, in milliseconds since 1970, as a string.
+            let timestamp: String?
         }
 
         let uri: String
@@ -248,6 +250,10 @@ nonisolated struct PlaylistRows: Decodable, Sendable {
         var uid: String? {
             attributes?.itemId.flatMap { Data(base64Encoded: $0) }?.hexString
         }
+
+        var addedAt: Date? {
+            attributes?.timestamp.flatMap(Double.init).map { Date(timeIntervalSince1970: $0 / 1000) }
+        }
     }
 
     struct Contents: Decodable, Sendable {
@@ -256,6 +262,8 @@ nonisolated struct PlaylistRows: Decodable, Sendable {
     }
 
     let revision: String
+    /// How many rows the playlist holds, where the read asked for it.
+    let length: Int?
     let contents: Contents
 
     var rows: [Row] {

@@ -179,15 +179,6 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Playlist
 
-    private func playlistPage(
-        _ operation: PathfinderOperation,
-        variables: PathfinderPlaylistVariables,
-    ) async throws -> PathfinderPlaylistUnion {
-        let response: PathfinderPlaylistResponse = try await query(operation, variables: variables)
-
-        return try Self.entity(response.data?.playlistV2, kind: .playlist)
-    }
-
     /// The album, artist or playlist a union holds, or the error for what Spotify answered
     /// instead.
     ///
@@ -212,26 +203,6 @@ nonisolated struct PartnerAPI: Sendable {
         default:
             return union
         }
-    }
-
-    // MARK: - Library
-
-    /// One page of Liked Songs (`LikedSongs`), newest first. Contents only: a page of favorites
-    /// never shows the playlist's own details.
-    func likedSongs(
-        offset: Int,
-        limit: Int = LikedSongs.pageLimit,
-    ) async throws -> PathfinderPlaylistUnion.Content {
-        let page = try await playlistPage(
-            .fetchPlaylistContents,
-            variables: .init(uri: LikedSongs.uri, offset: offset, limit: limit),
-        )
-
-        guard let content = page.content else {
-            throw PartnerAPIError.emptyPayload
-        }
-
-        return content
     }
 
     // MARK: - Home

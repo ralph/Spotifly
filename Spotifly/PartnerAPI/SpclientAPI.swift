@@ -576,12 +576,17 @@ nonisolated struct SpclientAPI: Sendable {
         try await decode(PlaylistRows.self, from: playlistData(id: id, decorate: "revision", length: length))
     }
 
+    /// One page of Liked Songs, newest first, with how many it holds (`LikedSongs`).
+    func likedSongsPage(offset: Int, limit: Int = LikedSongs.pageLimit) async throws -> PlaylistRows {
+        try await decode(PlaylistRows.self, from: playlistData(id: LikedSongs.id, decorate: "revision,length", from: offset, length: limit))
+    }
+
     /// A playlist read: what `decorate` names, and its first `length` rows. Asked for every row a
     /// playlist can hold, it must get them: a partial list would put the wrong song at an index.
-    private func playlistData(id: String, decorate: String, length: Int) async throws -> Data {
+    private func playlistData(id: String, decorate: String, from: Int = 0, length: Int) async throws -> Data {
         var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
             URLQueryItem(name: "decorate", value: decorate),
-            URLQueryItem(name: "from", value: "0"),
+            URLQueryItem(name: "from", value: String(from)),
             URLQueryItem(name: "length", value: String(length)),
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
