@@ -179,40 +179,8 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Playlist
 
-    /// A playlist's details and all of its contents.
-    ///
-    /// **One request is one page.** `fetchPlaylist` caps its answer at `limit` items and reports
-    /// the real length as `content.totalCount`, so a playlist longer than a page arrives
-    /// silently truncated. The Web API path this replaces paginated to the end, and stopping at
-    /// the first page hid every item past the 300th — not just from the list, but from removal
-    /// and reordering, which can only name an item the app has seen.
-    func playlist(id: String) async throws -> PathfinderPlaylistUnion {
-        let uri = "spotify:playlist:\(id)"
-        let first = try await playlistPage(variables: .init(uri: uri, offset: 0))
-
-        var items = first.content?.items ?? []
-        let total = first.content?.totalCount ?? items.count
-
-        while items.count < total {
-            let page = try await playlistPage(variables: .init(uri: uri, offset: items.count))
-            let next = page.content?.items ?? []
-            // A page that adds nothing ends the walk rather than repeating it forever: the
-            // playlist can lose items between requests, and `totalCount` would then name a
-            // length no offset ever reaches.
-            guard !next.isEmpty else { break }
-            items += next
-        }
-
-        return first.withItems(items)
-    }
-
-    /// A playlist's details with one of its items, for what changes without them: its cover.
-    func playlistDetails(id: String) async throws -> PathfinderPlaylistUnion {
-        try await playlistPage(variables: .init(uri: "spotify:playlist:\(id)", limit: 1))
-    }
-
     private func playlistPage(
-        _ operation: PathfinderOperation = .fetchPlaylist,
+        _ operation: PathfinderOperation,
         variables: PathfinderPlaylistVariables,
     ) async throws -> PathfinderPlaylistUnion {
         let response: PathfinderPlaylistResponse = try await query(operation, variables: variables)
@@ -297,7 +265,7 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Transport
 
-    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylist` answers
+    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylistContents` answers
     /// with `data.playlistV2`, not `data.searchV2`, so the shape below `data` is the
     /// operation's business. Search call sites name `PathfinderResponse<…>` and are unchanged.
     ///

@@ -40,11 +40,7 @@ final class AlbumService {
     ) {
         self.store = store
         self.spclientAPI = spclientAPI
-        self.trackService = trackService ?? TrackService(
-            store: store,
-            spclientAPI: spclientAPI,
-            metadataFetcher: { try await spclientAPI.trackEntities(ids: $0) },
-        )
+        self.trackService = trackService ?? TrackService(store: store, spclientAPI: spclientAPI)
         self.defaults = defaults
         sort = defaults.string(forKey: Self.sortKey).flatMap(AlbumSort.init(rawValue:)) ?? .recentlyAdded
     }

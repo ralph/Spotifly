@@ -26,23 +26,23 @@ final class PlaylistService {
     /// straight from `user-profile-view`.
     private let profileService: ProfileService
 
-    /// The playlist reads and the item mutations. No token is passed in: both clients run on
-    /// the keymaster grant and hold it themselves.
-    private let partnerAPI: PartnerAPI
-
-    /// The playlist's own existence — creating it, renaming it, and the library's list of
-    /// them — which pathfinder has no operations for. See `PlaylistChanges.swift`.
+    /// Every playlist read and write: the library's list, a playlist's rows and details, and
+    /// the changes to them (`PlaylistChanges.swift`).
     private let spclientAPI: SpclientAPI
+
+    /// Reads the tracks a playlist names, so one already in the store or on its way is not
+    /// asked for twice.
+    private let trackService: TrackService
 
     init(
         store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
         profileService: ProfileService? = nil,
+        trackService: TrackService? = nil,
     ) {
         self.store = store
-        self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
+        self.trackService = trackService ?? TrackService(store: store, spclientAPI: spclientAPI)
         self.profileService = profileService ?? ProfileService(store: store, spclientAPI: spclientAPI)
     }
 
@@ -177,11 +177,9 @@ final class PlaylistService {
 
     /// Makes sure the playlist's metadata *and* its track list are in the store.
     ///
-    /// Only what is missing goes over the network: a playlist that came from the
-    /// library list or a search result already has its metadata, so just its tracks
-    /// are fetched; on a second visit nothing is. Concurrent callers share one run,
-    /// and the run outlives a caller whose view was torn down mid-flight — see
-    /// `InFlightRequests`.
+    /// One read for its details and rows, then only the tracks the store lacks; on a second
+    /// visit nothing goes over the network. Concurrent callers share one run, and the run
+    /// outlives a caller whose view was torn down mid-flight — see `InFlightRequests`.
     func ensurePlaylistLoaded(playlistId: String) async throws {
         guard store.playlists[playlistId]?.tracksLoaded != true else { return }
 
@@ -195,10 +193,8 @@ final class PlaylistService {
     /// Re-fetches a playlist's track list, ignoring the cached copy.
     ///
     /// Reordering needs exactly this: it updates the store optimistically, so the
-    /// cache holds the very order a rollback has to undo. Only the tracks are
-    /// re-fetched — a reorder cannot change a playlist's metadata, so making the
-    /// rollback depend on a second request that can fail on its own would only give
-    /// it another way to leave the wrong order in place.
+    /// cache holds the very order a rollback has to undo. The details and rows come back in
+    /// the same read, so the rollback depends on one request, not two.
     ///
     /// It shares `ensurePlaylistLoaded`'s key, and therefore has to keep its
     /// postcondition — a caller can join either one. So a playlist that is somehow
@@ -233,30 +229,43 @@ final class PlaylistService {
         }
     }
 
-    /// Loads a playlist and its contents in **one** request.
-    ///
-    /// `fetchPlaylist` answers with both, so the two-branch shape this replaces — details
-    /// cached, tracks not — has nothing left to skip.
+    /// Loads a playlist and its contents: one read for its details and rows, then the tracks
+    /// the store lacks, through `TrackService`.
     private func loadPlaylist(playlistId: String, forceTracks: Bool = false) async throws {
         if !forceTracks, let known = store.playlists[playlistId], known.tracksLoaded {
             return
         }
 
-        let union = try await partnerAPI.playlist(id: playlistId)
+        let (details, rows) = try await spclientAPI.playlist(id: playlistId)
         // A reload can supersede this run; it must not write over the fresher order.
         try Task.checkCancellation()
 
-        guard let (playlist, tracks) = union.entities() else {
-            throw PartnerAPIError.emptyPayload
+        // Episodes and local files are not tracks the store can hold, so they get no row.
+        let entries = rows.rows.compactMap { row -> PlaylistItem? in
+            guard let uid = row.uid, let trackId = SpotifyURI.id(from: row.uri, kind: "track") else { return nil }
+            return PlaylistItem(uid: uid, trackId: trackId)
         }
+        try await trackService.ensureTracksLoaded(trackIds: entries.map(\.trackId))
+        let names = await ownerNames(for: details.ownerUsername.map { [$0] } ?? [])
+        try Task.checkCancellation()
+
+        // An item whose track did not resolve would be a row the view cannot render.
+        let items = entries.filter { store.tracks[$0.trackId] != nil }
+        let totalDurationMs = items.reduce(0) { $0 + (store.tracks[$1.trackId]?.durationMs ?? 0) }
+        var playlist = Playlist(
+            rootlist: details,
+            id: playlistId,
+            ownerName: details.ownerUsername.flatMap { names[$0] },
+            mosaic: mosaics[playlistId].flatMap { $0.revision == details.revision ? $0.images : nil }
+                ?? store.playlists[playlistId]?.images,
+        )
+        playlist.items = items
+        playlist.totalDurationMs = totalDurationMs
+        playlist.tracksLoaded = true
 
         store.upsertPlaylist(playlist)
-        store.upsertTracks(tracks)
-        store.setPlaylistTracks(
-            playlist.items,
-            totalDurationMs: playlist.totalDurationMs,
-            for: playlistId,
-        )
+        store.setPlaylistTracks(items, totalDurationMs: totalDurationMs, for: playlistId)
+        makeMosaics(for: [(playlistId, details)])
     }
 
     // MARK: - Playlist Mutations
@@ -329,13 +338,17 @@ final class PlaylistService {
     }
 
     /// Reads a playlist's cover again after a change, which answers nothing about the sizes
-    /// Spotify makes of it: the store's `ImageSet` would go on showing the old one. One page of
-    /// one item, since nothing else moved. The change went through either way, so a failed read
+    /// Spotify makes of it: the store's `ImageSet` would go on showing the old one. One row,
+    /// since nothing else moved. The change went through either way, so a failed read
     /// leaves the old cover until the playlist is next loaded.
     private func refreshCover(of playlistId: String) async {
         do {
-            guard let (playlist, _) = try await partnerAPI.playlistDetails(id: playlistId).entities() else { return }
-            store.updatePlaylistDetails(id: playlistId, images: playlist.images)
+            let (details, _) = try await spclientAPI.playlist(id: playlistId, length: 1)
+            if details.hasCover {
+                store.updatePlaylistDetails(id: playlistId, images: ImageSet(rootlistPictures: details.attributes?.pictureSize))
+            } else {
+                makeMosaics(for: [(playlistId, details)])
+            }
         } catch {
             debugLog("PlaylistService", "Cover of \(playlistId) not read again: \(error)")
         }
