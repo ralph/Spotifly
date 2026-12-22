@@ -52,6 +52,22 @@ struct StartpageTests {
         #expect(!playlist.images.isEmpty)
     }
 
+    /// Liked Songs plays as a playlist (`LikedSongs`), and a context can come back twice: neither
+    /// is a second card. The answer is the real one with two of its own entries repeated.
+    @Test func `liked songs and a repeated context are not cards`() async throws {
+        let store = AppStore()
+        let repeated = recentJSON.replacingOccurrences(
+            of: #"{"playContexts":["#,
+            with: #"{"playContexts":[{"uri":"spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ"},{"uri":"spotify:album:6PRPYATK5VvjZ2p911y6U0"},"#,
+        )
+        let service = HomeService(store: store, spclientAPI: homeSpclient(recent: repeated))
+
+        await service.loadHome()
+
+        let recent = try #require(store.recentlyPlayedSection)
+        #expect(recent.items == [.album("6PRPYATK5VvjZ2p911y6U0"), .playlist("37i9dQZF1DX3h1vasAdBTc")])
+    }
+
     @Test func `a loaded page is not fetched again unless refreshed`() async {
         let store = AppStore()
         let service = HomeService(store: store, spclientAPI: homeSpclient())

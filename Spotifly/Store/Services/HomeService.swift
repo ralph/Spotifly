@@ -141,7 +141,7 @@ final class HomeService {
 
     private func performLoad() async {
         do {
-            let items = try await spclientAPI.recentlyPlayed(limit: Self.recentLimit).compactMap(HomeItem.init(uri:))
+            let items = try await spclientAPI.recentlyPlayed(limit: Self.recentLimit).compactMap(HomeItem.init(uri:)).uniqued()
             // Only what the store does not hold yet is read: the library and earlier loads have
             // most of it.
             let albumIds = items.compactMap { if case let .album(id) = $0, store.albums[id] == nil { id } else { nil } }
@@ -165,7 +165,8 @@ final class HomeService {
                 case let .playlist(id): store.playlists[id] != nil
                 }
             }
-            store.setHomePage(sections: [HomeSection(id: "recently-played", title: nil, items: shown, isRecentlyPlayed: true)])
+            // No row at all when nothing is left, so the page shows its empty state rather than a heading.
+            store.setHomePage(sections: shown.isEmpty ? [] : [HomeSection(id: "recently-played", title: nil, items: shown, isRecentlyPlayed: true)])
 
             store.hasLoadedHome = true
         } catch is CancellationError {
