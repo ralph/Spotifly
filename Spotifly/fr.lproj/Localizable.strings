@@ -342,7 +342,8 @@
 "soloist.quality.high" = "Élevée (160 kbit/s)";
 "soloist.quality.very_high" = "Très élevée (320 kbit/s)";
 "soloist.quality.lossless" = "Sans perte (FLAC)";
-"soloist.quality.next_song" = "Spotify l’enregistre pour Soloist, comme la qualité audio de l’app Spotify. Elle s’applique à partir du titre suivant.";
+"soloist.quality.lossless_bits %lld" = "Sans perte · %lld bits";
+"soloist.quality.next_song" = "Spotify l’enregistre pour Soloist, comme la qualité audio de l’app Spotify. Elle s’applique à partir du titre suivant ; les titres déjà chargés dans une meilleure qualité la conservent.";
 "soloist.quality.failed" = "Spotify n’a pas pris en compte la modification.";
 "soloist.quality.unreadable" = "Impossible de demander la qualité à Spotify. Rouvrez les Réglages pour réessayer.";
 "speakers.set_up_soloist" = "Configurer Soloist pour lire sur ce Mac";
