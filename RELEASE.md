@@ -22,6 +22,17 @@ starts `.github/workflows/cask.yml`, which points the Homebrew cask at it.
 
 The changelog in `ralph/homebrew-spotifly` is not updated by this. It is written by hand.
 
+With the first release made this way, delete the release `latest` and its tag on both
+repositories. They were remade by hand for every version, and would stay on 2.0.3:
+
+```bash
+gh release delete latest --cleanup-tag --repo ralph/Spotifly
+```
+
+```bash
+gh release delete latest --cleanup-tag --repo ralph/homebrew-spotifly
+```
+
 If a run fails, use **Re-run failed jobs**. If the version itself needs a fix, delete the draft
 and the tag, merge the fix, and tag again. Do not do that once the release is published: take
 the next version.

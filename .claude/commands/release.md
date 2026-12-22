@@ -33,6 +33,6 @@ Release a new version of Spotifly.
 6. **Report and remind user**:
    - Show what was done
    - Remind them to:
-     1. Push both repos
-     2. Create a GitHub Release in **this repo** (ralph/Spotifly) with the built .zip artifact
-     3. Update the cask in homebrew-spotifly, `Casks/spotifly.rb`: its `version` and `sha256` (the URL follows the version)
+     1. Push both repos and merge
+     2. Tag the merge in **this repo** and push the tag: `git tag v[version] && git push origin v[version]`
+     3. Approve the run, check the draft release and publish it (`RELEASE.md`). The workflows build the .zip, draft the release and update the cask; do none of that by hand

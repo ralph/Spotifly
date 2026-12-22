@@ -121,5 +121,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" "Spotifly-${TAG#v}.zip" --draft --verify-tag \
+          # A second try goes on with the draft of the first, and never touches a published release.
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag \
             --title "Spotifly ${TAG#v}" --notes-file notes.md
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::error::$TAG is published already. Tag a new version."
+            exit 1
+          fi
+          gh release upload "$TAG" "Spotifly-${TAG#v}.zip" --clobber

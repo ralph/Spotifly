@@ -251,16 +251,12 @@ yet says so under Solution and Verification rather than leaving them out.
 
 When ready to release, run: `/release [version]` (e.g., `/release 1.1.5`)
 
-This will:
-1. Move `[Unreleased]` entries to a new version section with today's date
-2. Bump `MARKETING_VERSION` in the Xcode project
-3. Update `../homebrew-spotifly/CHANGELOG.md` with user-facing summary (temporary)
-4. Commit both repos
+This gives the version its changelog section, bumps `MARKETING_VERSION`, writes the summary for
+`../homebrew-spotifly/CHANGELOG.md` (temporary) and commits both repos.
 
-After `/release`, you must:
-1. Push both repos
-2. Create a GitHub Release in this repo with the built .zip artifact
-3. Update the cask in homebrew-spotifly, `Casks/spotifly.rb`: its `version` and `sha256` (the URL follows the version)
+After the merge, push the tag `vX.Y.Z`. GitHub builds, signs and notarizes the version and
+drafts the release; publishing the draft updates the cask. Create neither by hand. `RELEASE.md`
+has the steps.
 
 ### About homebrew-spotifly
 
