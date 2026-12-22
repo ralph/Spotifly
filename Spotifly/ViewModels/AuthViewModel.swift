@@ -254,6 +254,9 @@ final class AuthViewModel {
         await PlaybackViewModel.shared.shutdownForLogout()
         await SoloistEngine.shared.forgetLogin()
         await SpotifyPlayer.clearCredentials()
+        // The Web API grant is the account's too: the next account signed in must not search in
+        // this one's market or see its top lists.
+        WebAPIAccount.shared.signOut()
         isSignedIn = false
     }
 }
