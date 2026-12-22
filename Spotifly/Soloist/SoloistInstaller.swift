@@ -15,6 +15,11 @@ nonisolated struct SoloistBuild: Codable, Sendable {
     /// The build date `--version` names; the build expires 90 days after it.
     let built: Date
 
+    /// The oldest version the app runs. An older one on this Mac is replaced at the next start,
+    /// so the app can pass the options this one has. 2.1 brought the quality in `playback_state`,
+    /// `--volume-normalization` and `--exclusive`.
+    static let minimumVersion = "2.1"
+
     private static let day: TimeInterval = 86400
 
     var expires: Date {
@@ -22,7 +27,7 @@ nonisolated struct SoloistBuild: Codable, Sendable {
     }
 
     func isUsable(at now: Date) -> Bool {
-        now < expires
+        now < expires && version.compare(Self.minimumVersion, options: .numeric) != .orderedAscending
     }
 
     /// In its last 30 days, so a renewal that fails leaves time for the next launch.
