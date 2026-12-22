@@ -159,7 +159,8 @@ final class SoloistEngine {
         }
     }
 
-    /// The build to run: the recorded one while it is usable, renewed in its last 30 days.
+    /// The build to run: the recorded one while it is usable, renewed in its last 30 days. One
+    /// that expired or is older than `SoloistBuild.minimumVersion` is replaced first.
     private func currentBuild() async throws -> SoloistBuild {
         let now = Date()
         if let build = SoloistInstaller.current(in: Self.root), build.isUsable(at: now),

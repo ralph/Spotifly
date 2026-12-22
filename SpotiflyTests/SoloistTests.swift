@@ -29,7 +29,7 @@ struct SoloistBuildTests {
     /// A build stops starting 90 days after it was built, and is renewed in its last 30.
     @Test func `a build is renewed in its last 30 days and unusable after 90`() {
         let built = Date(timeIntervalSince1970: 1_793_685_705)
-        let build = SoloistBuild(version: "1.3.10.37", built: built)
+        let build = SoloistBuild(version: SoloistBuild.minimumVersion, built: built)
         let day: TimeInterval = 86400
 
         #expect(build.isUsable(at: built.addingTimeInterval(59 * day)))
@@ -37,6 +37,21 @@ struct SoloistBuildTests {
         #expect(build.isDue(at: built.addingTimeInterval(60 * day)))
         #expect(build.isUsable(at: built.addingTimeInterval(89 * day)))
         #expect(!build.isUsable(at: built.addingTimeInterval(90 * day)))
+    }
+
+    /// The versions Spotify has published, and two that only a comparison by number gets right.
+    @Test func `a build older than the minimum version is unusable`() {
+        let now = Date()
+        func isUsable(_ version: String) -> Bool {
+            SoloistBuild(version: version, built: now).isUsable(at: now)
+        }
+
+        #expect(!isUsable("1.3.10.89"))
+        #expect(!isUsable("1.4.0.32"))
+        #expect(!isUsable("2.0.0.51"))
+        #expect(isUsable("2.1.1.4"))
+        #expect(isUsable("2.10.0.1"))
+        #expect(isUsable("10.0.0.1"))
     }
 
     @Test func `a binary not signed by Spotify is not run`() async {
