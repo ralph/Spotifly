@@ -126,6 +126,16 @@ struct WebAPITests {
         #expect(query.contains(URLQueryItem(name: "offset", value: "10")))
     }
 
+    @Test func `a plus in a search term is sent as a plus, not a space`() async throws {
+        let recorded = Recorder<URLRequest>()
+        let client = webAPIClient(recording: recorded) { _ in (200, "{}") }
+
+        _ = try await client.search("c++", types: [.tracks])
+
+        let url = try #require(recorded.values.first?.url?.absoluteString)
+        #expect(url.contains("q=c%2B%2B"))
+    }
+
     @Test func `a pathfinder refusal asks for the listener's own app`() async throws {
         let store = AppStore()
         let partner = partnerAPI { _ in (Data("{}".utf8), httpResponse(403)) }

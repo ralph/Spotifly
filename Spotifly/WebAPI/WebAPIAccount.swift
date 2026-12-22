@@ -238,7 +238,9 @@ private final class AuthenticationSession: NSObject, ASWebAuthenticationPresenta
 
     func run(url: URL, scheme: String) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: url, callback: .customScheme(scheme)) { callback, error in
+            let session = ASWebAuthenticationSession(url: url, callback: .customScheme(scheme)) { @Sendable callback, error in
+                // Sendable: the session may call this off the main actor, where a closure
+                // isolated to it would trap.
                 if let callback {
                     continuation.resume(returning: callback)
                 } else if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {

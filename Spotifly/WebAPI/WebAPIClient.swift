@@ -81,7 +81,11 @@ nonisolated struct WebAPIClient: Sendable {
     }
 
     private func get<Response: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> Response {
-        let url = Self.baseURL.appending(path: path).appending(queryItems: query)
+        var components = URLComponents(url: Self.baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
+        components.queryItems = query.isEmpty ? nil : query
+        // URLComponents leaves "+" as it is, and Spotify reads it as a space: "c++" would be "c".
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        let url = components.url!
         debugLog("WebAPIClient", "[GET] \(url.absoluteString)")
 
         var (data, status) = try await send(url, token: token())
