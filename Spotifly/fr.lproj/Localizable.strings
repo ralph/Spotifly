@@ -346,6 +346,11 @@
 "soloist.quality.next_song" = "Spotify l’enregistre pour Soloist, comme la qualité audio de l’app Spotify. Elle s’applique à partir du titre suivant ; les titres déjà chargés dans une meilleure qualité la conservent.";
 "soloist.quality.failed" = "Spotify n’a pas pris en compte la modification.";
 "soloist.quality.unreadable" = "Impossible de demander la qualité à Spotify. Rouvrez les Réglages pour réessayer.";
+"soloist.normalization" = "Normaliser le volume";
+"soloist.normalization.off" = "Désactivé";
+"soloist.normalization.quiet" = "Faible";
+"soloist.normalization.normal" = "Normal";
+"soloist.normalization.loud" = "Fort";
 "speakers.set_up_soloist" = "Configurer Soloist pour lire sur ce Mac";
 "speakers.output_on_this_mac" = "Sortie sur ce Mac";
 "speakers.output" = "Sortie";

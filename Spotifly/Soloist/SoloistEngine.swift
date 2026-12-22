@@ -77,11 +77,13 @@ final class SoloistEngine {
 
     nonisolated static let outputDeviceKey = "soloistOutputDevice"
 
+    private(set) var volumeNormalization = VolumeNormalization.stored
+
     private var process: Process?
     private var socket: URLSessionWebSocketTask?
     private var isStarting = false
     private var restartsInARow = 0
-    /// Set by a restart onto another device while Soloist played, until it is logged in again.
+    /// Set by a restart with other options while Soloist played, until it is logged in again.
     private var playsOnWhenReady = false
     private var watchesOutputs = false
 
@@ -203,6 +205,7 @@ final class SoloistEngine {
             "-C", Self.root.appending(path: "cache").path,
             "-z", "512",
             "-w", "127.0.0.1:0",
+            "--volume-normalization", volumeNormalization.rawValue,
         ] + Self.outputArguments(outputDevice)
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
@@ -447,8 +450,7 @@ final class SoloistEngine {
 
     // MARK: - Output device
 
-    /// Plays on another device, or on the system output for nil. Soloist reads it only as it
-    /// starts, so a running Soloist starts again at once, and plays on if it was playing.
+    /// Plays on another device, or on the system output for nil.
     func chooseOutput(_ uid: String?) async {
         #if DEBUG
             if DemoLibrary.isOn { return }
@@ -457,8 +459,22 @@ final class SoloistEngine {
         outputDevice = uid
         UserDefaults.standard.set(uid, forKey: Self.outputDeviceKey)
         debugLog("Soloist", "Output: \(uid ?? "system output")")
+        await restart()
+    }
+
+    func chooseVolumeNormalization(_ choice: VolumeNormalization) async {
+        guard choice != volumeNormalization else { return }
+        volumeNormalization = choice
+        UserDefaults.standard.set(choice.rawValue, forKey: VolumeNormalization.key)
+        debugLog("Soloist", "Volume normalization: \(choice.rawValue)")
+        await restart()
+    }
+
+    /// Soloist reads its options only as it starts, so for a changed one a running Soloist starts
+    /// again at once, and plays on if it was playing.
+    private func restart() async {
         // A start in progress, an earlier choice's included, would fail if its process were
-        // stopped under it; once it is done, this one restarts onto the latest choice.
+        // stopped under it; once it is done, this one restarts with the latest choice.
         while isStarting {
             try? await Task.sleep(for: .milliseconds(100))
         }

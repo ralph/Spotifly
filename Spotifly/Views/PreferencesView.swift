@@ -21,7 +21,7 @@ struct PreferencesView: View {
 
             Tab("preferences.playback", systemImage: "speaker.wave.3") {
                 PlaybackSettingsView()
-                    .settingsPage(height: 280)
+                    .settingsPage(height: 330)
             }
 
             Tab("preferences.shortcuts", systemImage: "command") {
@@ -211,6 +211,9 @@ private struct SoloistSection: View {
                 QualityPicker()
                     .task(id: deviceId) { await engine.loadAudioQuality() }
             }
+            if isSetUp {
+                NormalizationPicker()
+            }
         } header: {
             Text(verbatim: "Spotify Soloist")
         } footer: {
@@ -279,6 +282,22 @@ private struct QualityPicker: View {
         Text(verbatim: engine.audioQualityError ?? String(localized: "soloist.quality.next_song"))
             .font(.caption)
             .foregroundStyle(engine.audioQualityError == nil ? .secondary : Color.red)
+    }
+}
+
+/// Whether songs are brought to one loudness. A choice restarts Soloist (`restart()`).
+private struct NormalizationPicker: View {
+    private let engine = SoloistEngine.shared
+
+    var body: some View {
+        Picker("soloist.normalization", selection: Binding(
+            get: { engine.volumeNormalization },
+            set: { choice in Task { await engine.chooseVolumeNormalization(choice) } },
+        )) {
+            ForEach(VolumeNormalization.allCases, id: \.self) { choice in
+                Text(verbatim: choice.title).tag(choice)
+            }
+        }
     }
 }
 
