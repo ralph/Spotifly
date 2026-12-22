@@ -262,47 +262,6 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Library
 
-    /// One page of the user's saved albums, in the order `sort` names, which Spotify applies to
-    /// the whole list.
-    func libraryAlbums(offset: Int, sort: AlbumSort = .recentlyAdded, limit: Int = LibraryFilter.pageLimit) async throws
-        -> PathfinderLibraryPage<PathfinderAlbum>
-    {
-        try await libraryPage(filter: LibraryFilter.albums, offset: offset, limit: limit, order: sort.order)
-    }
-
-    func libraryArtists(offset: Int, limit: Int = LibraryFilter.pageLimit) async throws
-        -> PathfinderLibraryPage<PathfinderArtist>
-    {
-        try await libraryPage(filter: LibraryFilter.artists, offset: offset, limit: limit)
-    }
-
-    /// One `libraryV3` request, typed to the kind its filter selects.
-    ///
-    /// Generic rather than three near-identical bodies, because the operation genuinely is one
-    /// document: only `filters` differs, and the entity type follows from it.
-    private func libraryPage<Entity: Decodable & Sendable>(
-        filter: String,
-        offset: Int,
-        limit: Int,
-        order: String? = nil,
-    ) async throws -> PathfinderLibraryPage<Entity> {
-        let response: PathfinderLibraryResponse<Entity> = try await query(
-            .libraryV3,
-            variables: PathfinderLibraryVariables(
-                filters: [filter],
-                offset: offset,
-                limit: limit,
-                order: order,
-            ),
-        )
-
-        guard let page = response.page else {
-            throw PartnerAPIError.emptyPayload
-        }
-
-        return page
-    }
-
     /// One page of Liked Songs (`LikedSongs`), newest first. Contents only: a page of favorites
     /// never shows the playlist's own details.
     func likedSongs(

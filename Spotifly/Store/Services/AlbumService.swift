@@ -30,7 +30,7 @@ final class AlbumService {
     private let defaults: UserDefaults
     private static let sortKey = "albumSort"
 
-    /// The order of the saved albums, which Spotify sorts the whole list in. Kept across launches.
+    /// The order the saved albums are shown in, sorted here. Kept across launches.
     private(set) var sort: AlbumSort
 
     init(
@@ -62,25 +62,42 @@ final class AlbumService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.albumsPagination) { offset in
-                let page = try await self.partnerAPI.libraryAlbums(offset: offset, sort: self.sort)
                 // A force refresh cancels this run and starts another. Cancellation is
-                // cooperative, so without this the superseded page would still be
-                // written — over the reset its replacement just performed.
-                try Task.checkCancellation()
-
-                let albums = page.entities.compactMap { Album(pathfinder: $0) }
-                self.store.upsertAlbums(albums)
-
-                let albumIds = albums.map(\.id)
+                // cooperative, so without the checks in `SavedList.page` the superseded page
+                // would still be written — over the reset its replacement just performed.
+                let page = try await self.saved.page(
+                    at: offset,
+                    readOrder: self.readLibraryOrder,
+                    isStored: { self.store.albums[$0] != nil },
+                    fetch: self.spclientAPI.albumEntities(ids:),
+                    store: self.store.upsertAlbums,
+                )
                 if offset == 0 {
-                    self.store.setUserAlbumIds(albumIds)
+                    self.store.setUserAlbumIds(page.ids)
                 } else {
-                    self.store.appendUserAlbumIds(albumIds)
+                    self.store.appendUserAlbumIds(page.ids)
                 }
-
-                return (page.items?.count ?? 0, page.totalCount ?? 0)
+                return (page.received, page.total)
             }
         }
+    }
+
+    private let saved = SavedList()
+
+    /// The saved albums in the chosen order. Newest first is the collection's own order; a sort
+    /// by title or artist needs every album's metadata, so it reads what the store lacks first,
+    /// and the pages then find it all there.
+    private func readLibraryOrder() async throws -> [String] {
+        let ids = try await spclientAPI.savedIds(kind: "album")
+        guard sort != .recentlyAdded else { return ids }
+
+        let missing = ids.filter { store.albums[$0] == nil }
+        let fetched = try await spclientAPI.albumEntities(ids: missing)
+        try Task.checkCancellation()
+        store.upsertAlbums(Array(fetched.values))
+
+        let albums = ids.compactMap { store.albums[$0] }
+        return albums.sorted(by: sort.areInOrder).map(\.id)
     }
 
     /// Sorts the saved albums anew, reading the list again from its first page.
@@ -155,6 +172,7 @@ final class AlbumService {
         try await spclientAPI.saveToLibrary(uris: ["spotify:album:\(albumId)"])
 
         // Update store on success
+        saved.add(albumId)
         store.addAlbumToUserLibrary(albumId)
     }
 
@@ -163,6 +181,33 @@ final class AlbumService {
         try await spclientAPI.removeFromLibrary(uris: ["spotify:album:\(albumId)"])
 
         // Update store on success
+        saved.remove(albumId)
         store.removeAlbumFromUserLibrary(albumId)
+    }
+}
+
+/// The orders the album list offers, the ones Spotify's own apps offer for it. The collection
+/// keeps albums by uri, so they are sorted here.
+nonisolated enum AlbumSort: String, CaseIterable, Sendable {
+    case recentlyAdded
+    case title
+    case artist
+
+    /// What the sort menu calls it.
+    var title: LocalizedStringResource {
+        switch self {
+        case .recentlyAdded: "library.sort.recently_added"
+        case .title: "library.sort.title"
+        case .artist: "library.sort.artist"
+        }
+    }
+
+    /// Whether `first` comes before `second` by title, or by artist and then title. Newest first
+    /// is the order the albums were saved in, which no album says, so it sorts nothing here.
+    func areInOrder(_ first: Album, _ second: Album) -> Bool {
+        if self == .artist, first.artistName != second.artistName {
+            return first.artistName.localizedStandardCompare(second.artistName) == .orderedAscending
+        }
+        return first.name.localizedStandardCompare(second.name) == .orderedAscending
     }
 }

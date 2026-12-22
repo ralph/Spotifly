@@ -207,7 +207,7 @@ nonisolated struct PathfinderAlbum: Decodable, Sendable {
     let type: String?
     let artists: PathfinderArtistList?
     let coverArt: PathfinderImage?
-    /// Search sends `{year}`, `libraryV3` `{isoString, precision}`; see `PathfinderReleaseDate`.
+    /// Search sends `{year}`, `getAlbum` `{isoString, precision}`; see `PathfinderReleaseDate`.
     let date: PathfinderReleaseDate?
 
     var id: String? {
@@ -274,10 +274,9 @@ nonisolated struct PathfinderPlaylist: Decodable, Sendable {
     let images: Images?
     let ownerV2: PathfinderOwner?
 
-    /// **Kind-checked**, unlike the other entities here, because this type also decodes the
-    /// *folders* `libraryV3` returns alongside playlists: a folder carries a `uri` and a `name`
-    /// and so decodes perfectly well, and only the uri's kind tells the two apart. Nil here is
-    /// what drops it — `Playlist(pathfinder:)` requires an id.
+    /// **Kind-checked**, unlike the other entities here: a folder carries a `uri` and a `name`
+    /// like a playlist and decodes as one, and only the uri's kind tells the two apart. Nil here
+    /// is what drops it — `Playlist(pathfinder:)` requires an id.
     var id: String? {
         uri.flatMap { SpotifyURI.id(from: $0, kind: "playlist") }
     }

@@ -48,7 +48,7 @@ struct LibraryPageFailureTests {
     /// The toolbar's refresh loads with `try?`: its failure lands where the list reads it.
     @Test func `a refresh that fails leaves its failure for the list`() async {
         let store = AppStore()
-        let service = AlbumService(store: store, partnerAPI: partnerAPI { _ in throw URLError(.notConnectedToInternet) })
+        let service = AlbumService(store: store, spclientAPI: spclientAPI { _ in throw URLError(.notConnectedToInternet) })
 
         try? await service.loadUserAlbums(forceRefresh: true)
 

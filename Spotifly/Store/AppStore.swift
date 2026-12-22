@@ -304,7 +304,7 @@ final class AppStore {
     /// only cleared by the run that is still the current one: a force refresh cancels its
     /// predecessor, and the cancelled run must not clear the state its replacement just set.
     /// Second, `advance` is given the number of **entries the page held**, which `load` returns,
-    /// not the number the caller could use — a page of the library can hold folders, and a page
+    /// not the number the caller could use — a page of the playlists skips folder rows, and a page
     /// of saved tracks can name the same relinked recording twice, so advancing by the usable
     /// count would re-request the difference forever.
     ///
@@ -361,8 +361,10 @@ final class AppStore {
     }
 
     /// Append album IDs (for pagination)
+    /// Skips an album already listed, such as one saved from its page before its own list page
+    /// arrived.
     func appendUserAlbumIds(_ ids: [String]) {
-        userAlbumIds.append(contentsOf: ids)
+        userAlbumIds.append(contentsOf: ids.filter { !userAlbumIds.contains($0) })
     }
 
     /// Set user's artist IDs (replaces existing)
@@ -371,8 +373,9 @@ final class AppStore {
     }
 
     /// Append artist IDs (for pagination)
+    /// Skips an artist already listed, as `appendUserAlbumIds` does.
     func appendUserArtistIds(_ ids: [String]) {
-        userArtistIds.append(contentsOf: ids)
+        userArtistIds.append(contentsOf: ids.filter { !userArtistIds.contains($0) })
     }
 
     /// Set saved track IDs for the Favorites section (replaces existing list order only).

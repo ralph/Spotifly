@@ -62,7 +62,7 @@ final class PlaylistService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.playlistsPagination) { offset in
-                let page = try await self.spclientAPI.rootlistPage(offset: offset, limit: Self.libraryPageLimit)
+                let page = try await self.spclientAPI.rootlistPage(offset: offset, limit: SavedList.pageLimit)
                 // Can be fewer than the page holds: a folder's start and end are rows of their
                 // own, skipped here, which shows the playlists inside them flat.
                 let rows = page.playlists
@@ -92,9 +92,6 @@ final class PlaylistService {
             }
         }
     }
-
-    /// How many rootlist rows one library page asks for.
-    private static let libraryPageLimit = 50
 
     /// The mosaics made for playlists without a cover of their own, with the revision each was
     /// made from: a playlist whose rows changed gets a new one. Nil images means its first rows

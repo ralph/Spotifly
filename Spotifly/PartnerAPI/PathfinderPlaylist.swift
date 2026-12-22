@@ -139,3 +139,12 @@ nonisolated struct PathfinderPlaylistVariables: Encodable, Sendable {
     var limit: Int = 300
     var enableWatchFeedEntrypoint: Bool = false
 }
+
+/// `{ "isoString": "2026-08-13T07:12:40Z" }`, which is how this API spells every timestamp.
+nonisolated struct PathfinderTimestamp: Decodable, Sendable {
+    let isoString: String?
+
+    var date: Date? {
+        isoString.flatMap { try? Date($0, strategy: .iso8601) }
+    }
+}

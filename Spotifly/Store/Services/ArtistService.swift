@@ -50,29 +50,28 @@ final class ArtistService {
             store.artistsPagination.reset()
         }
 
-        // Followed artists used to be the one cursor-paginated list in the app, because
-        // `/me/following` took an `after` id rather than an offset. `libraryV3` pages by
-        // offset like everything else, so the special case is gone.
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.artistsPagination) { offset in
-                let page = try await self.partnerAPI.libraryArtists(offset: offset)
-                // See AlbumService.loadUserAlbums: a superseded run must not write.
-                try Task.checkCancellation()
-
-                let artists = page.entities.compactMap { Artist(pathfinder: $0) }
-                self.store.upsertArtists(artists)
-
-                let artistIds = artists.map(\.id)
+                // Newest first, as Spotify's own apps show them. See AlbumService.loadUserAlbums
+                // for why `SavedList.page` checks cancellation.
+                let page = try await self.saved.page(
+                    at: offset,
+                    readOrder: { try await self.spclientAPI.savedIds(kind: "artist") },
+                    isStored: { self.store.artists[$0] != nil },
+                    fetch: self.spclientAPI.artistEntities(ids:),
+                    store: self.store.upsertArtists,
+                )
                 if offset == 0 {
-                    self.store.setUserArtistIds(artistIds)
+                    self.store.setUserArtistIds(page.ids)
                 } else {
-                    self.store.appendUserArtistIds(artistIds)
+                    self.store.appendUserArtistIds(page.ids)
                 }
-
-                return (page.items?.count ?? 0, page.totalCount ?? 0)
+                return (page.received, page.total)
             }
         }
     }
+
+    private let saved = SavedList()
 
     /// Load more artists (pagination)
     func loadMoreArtists() async throws {
@@ -145,6 +144,7 @@ final class ArtistService {
         try await spclientAPI.saveToLibrary(uris: ["spotify:artist:\(artistId)"])
 
         // Update store on success
+        saved.add(artistId)
         store.addArtistToUserLibrary(artistId)
     }
 
@@ -153,6 +153,7 @@ final class ArtistService {
         try await spclientAPI.removeFromLibrary(uris: ["spotify:artist:\(artistId)"])
 
         // Update store on success
+        saved.remove(artistId)
         store.removeArtistFromUserLibrary(artistId)
     }
 }
