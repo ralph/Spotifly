@@ -49,7 +49,7 @@ struct PlaylistCoverRequestTests {
         try expectMatch(requests[2].httpBody, PlaylistChangeBodyTests.webClientCover)
     }
 
-    @Test func `an upload that fails registers nothing`() async throws {
+    @Test func `an upload that fails registers nothing`() async {
         let sent = Recorder<URLRequest>()
 
         await #expect(throws: SpclientError.self) {
@@ -71,30 +71,28 @@ struct PlaylistCoverRequestTests {
         #expect(sent.values.isEmpty)
     }
 
-    /// The change answers nothing about the image, so the playlist's cover is read again, from a
-    /// one-item page, and only its images are written.
+    /// The change answers nothing about the image, so the playlist's cover is read again, with
+    /// one row, and only its images are written.
     @Test @MainActor func `after a change only the cover is read again`() async throws {
         let store = AppStore()
         store.upsertPlaylist(playlist(id: "p1"))
-        let pages = Recorder<URLRequest>()
-        let reread = #"{"data":{"playlistV2":{"__typename":"Playlist","uri":"spotify:playlist:p1","name":"Playlist","#
-            + #""images":{"items":[{"sources":[{"url":"https://image-cdn-fa.spotifycdn.com/image/new","width":640,"height":640}]}]},"#
-            + #""content":{"totalCount":0,"items":[]}}}}"#
-        let service = PlaylistService(
-            store: store,
-            partnerAPI: partnerAPI { request in
-                pages.record(request)
-                return (Data(reread.utf8), httpResponse(200))
-            },
-            spclientAPI: api(Recorder<URLRequest>()),
-        )
+        let reads = Recorder<URLRequest>()
+        let reread = #"{"revision":"r2","attributes":{"name":"Renamed","pictureSize":["#
+            + #"{"targetName":"default","url":"https://i.scdn.co/image/new-300"},{"targetName":"large","url":"https://i.scdn.co/image/new-640"}]},"#
+            + #""contents":{"items":[]}}"#
+        let service = PlaylistService(store: store, spclientAPI: spclientAPI { request in
+            if request.httpMethod == "GET" {
+                reads.record(request)
+                return (Data(reread.utf8), httpResponse(200, url: request.url!))
+            }
+            return (Data(#"{"revision":"r"}"#.utf8), httpResponse(200, url: request.url!))
+        })
 
         try await service.removePlaylistCover(playlistId: "p1")
 
-        let variables = try #require(pages.values.first?.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["variables"] as? [String: Any])
-        #expect(pages.values.count == 1)
-        #expect(variables["limit"] as? Int == 1)
-        #expect(store.playlists["p1"]?.images.variants.map(\.url.absoluteString) == ["https://image-cdn-fa.spotifycdn.com/image/new"])
+        #expect(reads.values.count == 1)
+        #expect(reads.values.first?.url?.query?.contains("length=1") == true)
+        #expect(store.playlists["p1"]?.images.variants.map(\.url.absoluteString) == ["https://i.scdn.co/image/new-640", "https://i.scdn.co/image/new-300"])
         #expect(store.playlists["p1"]?.name == "Playlist")
     }
 }

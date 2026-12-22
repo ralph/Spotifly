@@ -564,6 +564,29 @@ nonisolated struct SpclientAPI: Sendable {
         return rows
     }
 
+    /// A playlist's details and its rows: `length` from the first, all of them by default.
+    /// Spotify answering 404 is `PartnerAPIError.notFound(.playlist)`.
+    func playlist(id: String, length: Int = PlaylistRows.maximum) async throws -> (details: RootlistPage.Details, rows: PlaylistRows) {
+        var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
+            URLQueryItem(name: "decorate", value: "revision,attributes,length,owner"),
+            URLQueryItem(name: "from", value: "0"),
+            URLQueryItem(name: "length", value: String(length)),
+        ]))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let data: Data
+        do {
+            data = try await send(request, reading: true)
+        } catch let SpclientError.requestFailed(status, _) where status == 404 {
+            throw PartnerAPIError.notFound(.playlist)
+        }
+        // The answer is the rootlist's details for one playlist, with its rows beside them.
+        let rows = try decode(PlaylistRows.self, from: data)
+        guard length < PlaylistRows.maximum || rows.contents.truncated != true else {
+            throw SpclientError.malformedResponse
+        }
+        return try (decode(RootlistPage.Details.self, from: data), rows)
+    }
+
     /// A playlist's revision and its first `length` rows, which may be all of them or not.
     func firstRows(id: String, length: Int) async throws -> PlaylistRows {
         var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [

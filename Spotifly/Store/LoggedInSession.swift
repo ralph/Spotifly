@@ -31,8 +31,8 @@ final class LoggedInSession {
         let store = AppStore()
         self.store = store
         profileService = ProfileService(store: store)
-        playlistService = PlaylistService(store: store, profileService: profileService)
         trackService = TrackService(store: store)
+        playlistService = PlaylistService(store: store, profileService: profileService, trackService: trackService)
         albumService = AlbumService(store: store, trackService: trackService)
         artistService = ArtistService(store: store)
         queueService = QueueService(store: store, trackService: trackService)

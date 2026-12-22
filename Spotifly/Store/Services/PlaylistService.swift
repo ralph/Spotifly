@@ -26,23 +26,27 @@ final class PlaylistService {
     /// straight from `user-profile-view`.
     private let profileService: ProfileService
 
-    /// The playlist reads and the item mutations. No token is passed in: both clients run on
-    /// the keymaster grant and hold it themselves.
-    private let partnerAPI: PartnerAPI
-
-    /// The playlist's own existence — creating it, renaming it, and the library's list of
-    /// them — which pathfinder has no operations for. See `PlaylistChanges.swift`.
+    /// Every playlist read and write: the library's list, a playlist's rows and details, and
+    /// the changes to them (`PlaylistChanges.swift`).
     private let spclientAPI: SpclientAPI
+
+    /// Reads the tracks a playlist names, so one already in the store or on its way is not
+    /// asked for twice.
+    private let trackService: TrackService
 
     init(
         store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
         profileService: ProfileService? = nil,
+        trackService: TrackService? = nil,
     ) {
         self.store = store
-        self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
+        self.trackService = trackService ?? TrackService(
+            store: store,
+            spclientAPI: spclientAPI,
+            metadataFetcher: { try await spclientAPI.trackEntities(ids: $0) },
+        )
         self.profileService = profileService ?? ProfileService(store: store, spclientAPI: spclientAPI)
     }
 
@@ -233,30 +237,43 @@ final class PlaylistService {
         }
     }
 
-    /// Loads a playlist and its contents in **one** request.
-    ///
-    /// `fetchPlaylist` answers with both, so the two-branch shape this replaces — details
-    /// cached, tracks not — has nothing left to skip.
+    /// Loads a playlist and its contents: one read for its details and rows, then the tracks
+    /// the store lacks, through `TrackService`.
     private func loadPlaylist(playlistId: String, forceTracks: Bool = false) async throws {
         if !forceTracks, let known = store.playlists[playlistId], known.tracksLoaded {
             return
         }
 
-        let union = try await partnerAPI.playlist(id: playlistId)
+        let (details, rows) = try await spclientAPI.playlist(id: playlistId)
         // A reload can supersede this run; it must not write over the fresher order.
         try Task.checkCancellation()
 
-        guard let (playlist, tracks) = union.entities() else {
-            throw PartnerAPIError.emptyPayload
+        // Episodes and local files are not tracks the store can hold, so they get no row.
+        let entries = rows.rows.compactMap { row -> PlaylistItem? in
+            guard let uid = row.uid, let trackId = SpotifyURI.id(from: row.uri, kind: "track") else { return nil }
+            return PlaylistItem(uid: uid, trackId: trackId)
         }
+        try await trackService.ensureTracksLoaded(trackIds: entries.map(\.trackId))
+        let owner = details.ownerUsername ?? ""
+        let names = await ownerNames(for: owner.isEmpty ? [] : [owner])
+        try Task.checkCancellation()
+
+        // An item whose track did not resolve would be a row the view cannot render.
+        let items = entries.filter { store.tracks[$0.trackId] != nil }
+        let totalDurationMs = items.reduce(0) { $0 + (store.tracks[$1.trackId]?.durationMs ?? 0) }
+        var playlist = Playlist(
+            rootlist: details,
+            id: playlistId,
+            ownerName: names[owner],
+            mosaic: mosaics[playlistId]?.images ?? store.playlists[playlistId]?.images,
+        )
+        playlist.items = items
+        playlist.totalDurationMs = totalDurationMs
+        playlist.tracksLoaded = true
 
         store.upsertPlaylist(playlist)
-        store.upsertTracks(tracks)
-        store.setPlaylistTracks(
-            playlist.items,
-            totalDurationMs: playlist.totalDurationMs,
-            for: playlistId,
-        )
+        store.setPlaylistTracks(items, totalDurationMs: totalDurationMs, for: playlistId)
+        makeMosaics(for: [(playlistId, details)])
     }
 
     // MARK: - Playlist Mutations
@@ -334,8 +351,12 @@ final class PlaylistService {
     /// leaves the old cover until the playlist is next loaded.
     private func refreshCover(of playlistId: String) async {
         do {
-            guard let (playlist, _) = try await partnerAPI.playlistDetails(id: playlistId).entities() else { return }
-            store.updatePlaylistDetails(id: playlistId, images: playlist.images)
+            let (details, _) = try await spclientAPI.playlist(id: playlistId, length: 1)
+            if details.hasCover {
+                store.updatePlaylistDetails(id: playlistId, images: ImageSet(rootlistPictures: details.attributes?.pictureSize))
+            } else {
+                makeMosaics(for: [(playlistId, details)])
+            }
         } catch {
             debugLog("PlaylistService", "Cover of \(playlistId) not read again: \(error)")
         }

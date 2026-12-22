@@ -473,16 +473,32 @@ struct NotFoundMemoryTests {
     /// Only a `NotFound` is remembered: any other failure may pass, so the next visit asks.
     @Test func `a failure that may pass is asked for again`() async {
         let requests = Tally()
-        let service = PlaylistService(store: AppStore(), partnerAPI: partnerAPI { _ in
+        let service = PlaylistService(store: AppStore(), spclientAPI: spclientAPI { _ in
             requests.increment()
-            return (Data(#"{"data":{"playlistV2":{"__typename":"GenericError","message":"503"}}}"#.utf8), httpResponse(200))
+            return (Data(), httpResponse(403))
         })
 
         for _ in 0 ..< 2 {
-            await #expect(throws: PartnerAPIError.entityFailed(.playlist)) {
+            await #expect(throws: SpclientError.self) {
                 try await service.ensurePlaylistLoaded(playlistId: "x")
             }
         }
         #expect(requests.count == 2)
+    }
+
+    /// spclient answers a playlist that does not exist with 404, measured on 2026-12-22.
+    @Test func `a playlist Spotify has none of is asked for once`() async {
+        let requests = Tally()
+        let service = PlaylistService(store: AppStore(), spclientAPI: spclientAPI { _ in
+            requests.increment()
+            return (Data(), httpResponse(404))
+        })
+
+        for _ in 0 ..< 2 {
+            await #expect(throws: PartnerAPIError.notFound(.playlist)) {
+                try await service.ensurePlaylistLoaded(playlistId: "x")
+            }
+        }
+        #expect(requests.count == 1)
     }
 }
