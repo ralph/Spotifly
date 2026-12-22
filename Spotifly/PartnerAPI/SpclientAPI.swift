@@ -617,6 +617,20 @@ nonisolated struct SpclientAPI: Sendable {
         return page
     }
 
+    /// The contexts the account played last, newest first, as uris: albums, playlists, artists, and
+    /// kinds the app shows nowhere, such as Liked Songs or a podcast.
+    func recentlyPlayed(limit: Int) async throws -> [String] {
+        let username = try await requireUsername()
+        var request = URLRequest(url: Self.baseURL.appending(path: "recently-played/v3/user/\(username)/recently-played").appending(queryItems: [
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "offset", value: "0"),
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "filter", value: "default,collection-new-episodes"),
+        ]))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return try await decode(RecentlyPlayed.self, from: send(request, reading: true)).playContexts?.compactMap(\.uri) ?? []
+    }
+
     /// A user's display name, from the profile Spotify's own clients show; nil when the
     /// profile has none.
     func userName(id: String) async throws -> String? {

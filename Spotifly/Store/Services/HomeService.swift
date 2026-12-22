@@ -2,26 +2,28 @@
 //  HomeService.swift
 //  Spotifly
 //
-//  The start page: one request, whatever shelves Spotify sends back.
+//  The start page: what was played last, and the listener's top tracks and artists.
 //
 
 import Foundation
 
-/// Loads Spotify's own start page.
+/// Loads the start page.
 ///
-/// **Replaces three services' worth of work with one request.** The page used to be assembled
-/// from `/me/top/artists`, `/me/top/tracks` and `/me/player/recently-played`, and the last of
-/// those named its items by uri only — so every album, playlist and artist in the recent strip
-/// cost a further request to resolve. `home` returns the shelves with their contents inline.
-///
-/// The page shows one of its shelves, the contexts last played, beside the listener's top
-/// tracks and artists, which `userTopContent` gives by time range (`plans/done/redesign-home.md`).
-/// The shelves are one request and one loading state; each range of top content is another.
+/// "Zuletzt gehört" is spclient's `recently-played`, which names the contexts by uri only, so
+/// each album, artist and playlist the store lacks is read for what its card shows, all at once. The top tracks
+/// and artists come from pathfinder's `userTopContent` by time range
+/// (`plans/done/redesign-home.md`), which nothing else serves. The row is one loading state;
+/// each range of top content is another.
 @MainActor
 @Observable
 final class HomeService {
     private let store: AppStore
+    /// The top tracks and artists, which only pathfinder serves.
     private let partnerAPI: PartnerAPI
+    /// The contexts last played, and the albums and artists among them.
+    private let spclientAPI: SpclientAPI
+    /// The playlists among them, with their owners' names and mosaics.
+    private let playlistService: PlaylistService
 
     /// In-flight load. Stored so concurrent callers await the same one, and — because it is an
     /// unstructured Task — so the load survives cancellation of the caller's `.task`. Mirrors
@@ -47,9 +49,19 @@ final class HomeService {
     /// How many top tracks and artists a range lists.
     private static let topContentLimit = 10
 
-    init(store: AppStore, partnerAPI: PartnerAPI = PartnerAPI()) {
+    /// How many contexts the "Zuletzt gehört" row shows at most.
+    private static let recentLimit = 20
+
+    init(
+        store: AppStore,
+        partnerAPI: PartnerAPI = PartnerAPI(),
+        spclientAPI: SpclientAPI = SpclientAPI(),
+        playlistService: PlaylistService? = nil,
+    ) {
         self.store = store
         self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
+        self.playlistService = playlistService ?? PlaylistService(store: store, spclientAPI: spclientAPI)
     }
 
     /// Loads the page, or awaits the load already running. Does nothing once loaded unless
@@ -129,16 +141,32 @@ final class HomeService {
 
     private func performLoad() async {
         do {
-            let page = try await HomePage(pathfinder: partnerAPI.home())
+            let items = try await spclientAPI.recentlyPlayed(limit: Self.recentLimit).compactMap(HomeItem.init(uri:)).uniqued()
+            // Only what the store does not hold yet is read: the library and earlier loads have
+            // most of it.
+            let albumIds = items.compactMap { if case let .album(id) = $0, store.albums[id] == nil { id } else { nil } }
+            let artistIds = items.compactMap { if case let .artist(id) = $0, store.artists[id] == nil { id } else { nil } }
+            let playlistIds = items.compactMap { if case let .playlist(id) = $0 { id } else { nil } }
+            async let albums = spclientAPI.albumEntities(ids: albumIds)
+            async let artists = spclientAPI.artistEntities(ids: artistIds)
+            async let playlists: Void = playlistService.ensurePlaylistsListed(ids: playlistIds)
+            let (albumsById, artistsById, _) = try await (albums, artists, playlists)
 
             try Task.checkCancellation()
 
-            // Entities before shelves: a shelf holds ids, and an id the store has no entity for
-            // is a card that cannot draw.
-            store.upsertAlbums(page.albums)
-            store.upsertPlaylists(page.playlists)
-            store.upsertArtists(page.artists)
-            store.setHomePage(sections: page.sections)
+            // Entities before the row: it holds ids, and an id the store has no entity for is a
+            // card that cannot draw, so one that did not resolve is left out.
+            store.upsertAlbums(Array(albumsById.values))
+            store.upsertArtists(Array(artistsById.values))
+            let shown = items.filter { item in
+                switch item {
+                case let .album(id): store.albums[id] != nil
+                case let .artist(id): store.artists[id] != nil
+                case let .playlist(id): store.playlists[id] != nil
+                }
+            }
+            // No row at all when nothing is left, so the page shows its empty state rather than a heading.
+            store.setHomePage(sections: shown.isEmpty ? [] : [HomeSection(id: "recently-played", title: nil, items: shown, isRecentlyPlayed: true)])
 
             store.hasLoadedHome = true
         } catch is CancellationError {

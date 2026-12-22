@@ -204,15 +204,7 @@
             }
 
             store.setHomePage(sections: home.enumerated().map { index, shelf in
-                HomeSection(id: "spotify:section:demo\(index)", title: shelf.title, items: shelf.items.compactMap { item in
-                    let parts = item.split(separator: ":").map(String.init)
-                    switch parts.first {
-                    case "album": return .album(parts[1])
-                    case "playlist": return .playlist(parts[1])
-                    case "artist": return .artist(parts[1])
-                    default: return nil
-                    }
-                }, isRecentlyPlayed: index == 0)
+                HomeSection(id: "spotify:section:demo\(index)", title: shelf.title, items: shelf.items.compactMap { HomeItem(uri: "spotify:\($0)") }, isRecentlyPlayed: index == 0)
             })
             store.hasLoadedHome = true
             let top = TopContent(trackIds: liked, artistIds: artists.map(\.id))

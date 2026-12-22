@@ -133,7 +133,7 @@ struct PlaylistAddReconciliationTests {
             try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
         }
 
-        // What a library page, a search result or a start-page shelf upserts: name and cover,
+        // What a library page, a search result or the start page upserts: name and cover,
         // no items.
         store.upsertPlaylist(
             Playlist(

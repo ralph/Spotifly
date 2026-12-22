@@ -115,7 +115,7 @@ final class PlaylistService {
         Task {
             for start in stride(from: 0, to: wanted.count, by: Self.mosaicsAtOnce) {
                 let wave = wanted[start ..< min(start + Self.mosaicsAtOnce, wanted.count)]
-                let made = await Self.values(for: wave.map(\.id)) { id in
+                let made = await concurrentValues(for: wave.map(\.id)) { id in
                     try? await PlaylistMosaic.images(playlistId: id, api: api)
                 }
                 for (id, details) in wave {
@@ -127,6 +127,21 @@ final class PlaylistService {
                 }
             }
         }
+    }
+
+    /// Puts in the store the playlists it does not hold yet, read for what a card shows: details,
+    /// the owner's name, and a mosaic where there is no cover. One that cannot be read is left
+    /// out, as an album or artist Spotify has none of is.
+    func ensurePlaylistsListed(ids: [String]) async {
+        let missing = ids.filter { store.playlists[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let api = spclientAPI
+        let details = await concurrentValues(for: missing) { try? await api.playlist(id: $0, length: 0).details }
+        let names = await ownerNames(for: details.values.compactMap(\.ownerUsername))
+        store.upsertPlaylists(details.map { id, details in
+            Playlist(rootlist: details, id: id, ownerName: details.ownerUsername.flatMap { names[$0] })
+        })
+        makeMosaics(for: details.map { ($0.key, $0.value) })
     }
 
     /// The display names of playlist owners, for the session. An owner whose profile did not
@@ -141,28 +156,11 @@ final class PlaylistService {
         }
         let unknown = Array(Set(owners).subtracting(knownOwnerNames.keys))
         let api = spclientAPI
-        let found = await Self.values(for: unknown) { try? await api.userName(id: $0) }
+        let found = await concurrentValues(for: unknown) { try? await api.userName(id: $0) }
         for owner in unknown {
             knownOwnerNames[owner] = found[owner] ?? owner
         }
         return knownOwnerNames
-    }
-
-    /// Runs `fetch` for every key at once and collects the answers that came back.
-    private nonisolated static func values<Value: Sendable>(
-        for keys: [String],
-        _ fetch: @escaping @Sendable (String) async -> Value?,
-    ) async -> [String: Value] {
-        await withTaskGroup(of: (String, Value?).self) { group in
-            for key in keys {
-                group.addTask { await (key, fetch(key)) }
-            }
-            var values: [String: Value] = [:]
-            for await (key, value) in group {
-                values[key] = value
-            }
-            return values
-        }
     }
 
     /// Load more playlists (pagination)

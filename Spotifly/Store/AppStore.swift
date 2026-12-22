@@ -82,14 +82,14 @@ final class AppStore {
 
     // MARK: - Start Page State
 
-    /// Spotify's own start page, as shelves of ids. One request fills all of it, so there is a
+    /// The start page's rows of ids; today one, "Zuletzt gehört". One load fills it, so there is a
     /// single loading flag and a single error rather than one per section.
     private(set) var homeSections: [HomeSection] = []
     var homeIsLoading = false
     var homeErrorMessage: String?
     var hasLoadedHome = false
 
-    /// The start page's "Zuletzt gehört": the home shelf of the contexts last played.
+    /// The start page's "Zuletzt gehört": the contexts last played.
     var recentlyPlayedSection: HomeSection? {
         homeSections.first(where: \.isRecentlyPlayed)
     }
@@ -598,10 +598,8 @@ final class AppStore {
 
     // MARK: - Start Page Actions
 
-    /// Replaces the whole page. Shelves are not merged across loads: Spotify rebuilds this list
-    /// on every request — 31 sections in the same account differed in order and membership
-    /// between two requests three minutes apart — so keeping an old shelf that no longer came
-    /// back would show something Spotify has stopped recommending.
+    /// Replaces the whole page. Rows are not merged across loads: what was played last changes
+    /// with every play, and an entry that no longer came back has dropped off the list.
     func setHomePage(sections: [HomeSection]) {
         homeSections = sections
     }

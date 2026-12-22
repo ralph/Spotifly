@@ -120,3 +120,20 @@ final class NotFoundMemory {
         }
     }
 }
+
+/// Runs `fetch` for every key at once and collects the answers that came back.
+nonisolated func concurrentValues<Value: Sendable>(
+    for keys: some Sequence<String>,
+    _ fetch: @escaping @Sendable (String) async -> Value?,
+) async -> [String: Value] {
+    await withTaskGroup(of: (String, Value?).self) { group in
+        for key in keys {
+            group.addTask { await (key, fetch(key)) }
+        }
+        var values: [String: Value] = [:]
+        for await (key, value) in group {
+            values[key] = value
+        }
+        return values
+    }
+}
