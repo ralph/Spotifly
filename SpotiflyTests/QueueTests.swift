@@ -196,10 +196,9 @@ extension QueueHydrationTests {
 
 /// Which row of a list is drawn as playing.
 ///
-/// A list can legitimately hold the same recording twice — an album with a reprise, a playlist
-/// a track was added to twice, or two catalogue entries that relink to one market id. Deciding
-/// by uri lights up all of them, which is what drew two rows of an 11-track queue green while
-/// only one of them advanced.
+/// A list can legitimately hold the same recording twice, as a playlist a track was added to
+/// twice. Deciding by uri lights up all of them, which is what drew two rows of an 11-track
+/// queue green while only one of them advanced.
 @MainActor
 struct CurrentRowIdentityTests {
     private let rows = ["street", "away", "street"].enumerated().map { index, id in

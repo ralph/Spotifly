@@ -139,8 +139,8 @@ already on spclient before this measurement.
 - **Protobuf.** `collection/v2` speaks protobuf only. The app's own reader and writer in
   `SwiftLibrespot/Proto/Protobuf.swift`, which `PlaybackSettings.swift` already uses, is
   enough. Use a real response as the test fixture.
-- **Track identity: measured, no change.** `CLAUDE.md` requires one id per track: the market
-  id. Measured on 2026-12-21 with the known pair from `CLAUDE.md` ("The Letter", original
+- **Track identity: measured, no change.** The app keeps the id a list names (`AGENTS.md`,
+  "Track identity is the saved id"). Measured on 2026-12-21 with the known pair ("The Letter", original
   `459GknUJgpky3io0y482bi`, DE substitute `7FcObTmCbQYyC8qzlTL2SE`):
 
   | request | answer |
@@ -268,8 +268,8 @@ as `KeymasterSession` refuses one today.
 
 **After the setup.** The client id and the grant's tokens go to the keychain under a new
 `com.spotifly.*` service. Search runs `GET /v1/search?market=from_token`, ten results per type
-and request, more with `offset`, through a `Track(webAPI:)` initializer that ignores
-`linked_from` per `CLAUDE.md`. Top content runs `GET /v1/me/top/{tracks,artists}` with the
+and request, more with `offset`, through a `Track(webAPI:)` initializer that takes
+the id as given. Top content runs `GET /v1/me/top/{tracks,artists}` with the
 time ranges the start page already offers. Rate limits (`429` with `Retry-After`) pause that
 client, as Spotifast does. The keymaster token never goes to `api.spotify.com`.
 
@@ -310,8 +310,8 @@ Measured on 2026-12-22 with Ralph's dashboard app (Personal tier):
 - Without a market a track names no `is_playable`, so the app sends `market=from_token`, which
   needs the scope `user-read-private`: asked with `user-top-read` alone, search answers 403
   "Insufficient client scope".
-- A relinked track comes back under its market id, with no `linked_from` ("The Letter":
-  `7FcObTmCbQYyC8qzlTL2SE`), the same as pathfinder.
+- A result can be the recording that plays in place of a saved one, with no `linked_from` ("The
+  Letter": `7FcObTmCbQYyC8qzlTL2SE`), the same as pathfinder.
 - `/v1/me/top/{tracks,artists}?time_range=short_term|medium_term|long_term` answered 200.
 
 So the grant asks for `user-read-private user-top-read`.

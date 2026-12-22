@@ -48,17 +48,17 @@ struct SpotiflyTests {
         #expect(store.isFavorite("page-track"))
     }
 
-    /// Relinking is many-to-one, so a library page can name the same market recording twice.
+    /// A library page can name the same track twice.
     /// `markTracksAsFavorite` built a dictionary with `uniqueKeysWithValues` and trapped on
     /// the second one — a crash on opening Favorites, for any account holding a pair like it.
     @Test func `a library page naming one track twice is not a crash`() {
         let store = AppStore()
 
-        store.setSavedTrackIds(["relinked", "other", "relinked"])
-        store.markTracksAsFavorite(["relinked", "other", "relinked"])
+        store.setSavedTrackIds(["twice", "other", "twice"])
+        store.markTracksAsFavorite(["twice", "other", "twice"])
 
-        #expect(store.savedTrackIds == ["relinked", "other"])
-        #expect(store.isFavorite("relinked"))
+        #expect(store.savedTrackIds == ["twice", "other"])
+        #expect(store.isFavorite("twice"))
         #expect(store.isFavorite("other"))
     }
 

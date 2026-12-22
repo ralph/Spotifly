@@ -147,8 +147,8 @@ extension Artist {
 /// starts playback by index. `spotify:collection:tracks` resolves to the same songs in a
 /// different order wherever several share an `addedAt` to the second: measured on 2026-09-29,
 /// 121 of 609 rows sat at an index where it held another song. Reading this playlist's own rows
-/// keeps the two in step, and so do their ids: a relinked song is the row's own id, the one the
-/// context plays.
+/// keeps the two in step, and so do their ids: a song another recording plays for keeps
+/// the row's own id, the one the context names.
 ///
 /// Writes go to the collection service (`SpclientAPI.saveToLibrary`): the playlist is a view of
 /// the collection, not a playlist anyone edits.

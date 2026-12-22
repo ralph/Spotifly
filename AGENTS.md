@@ -38,90 +38,56 @@ debugLog("SpclientAPI", "[GET] \(urlString)")
 - The first argument names the module making the request — `"SpclientAPI"`, `"PartnerAPI"`, `"KeymasterAuth"`, and so on
 - `debugLog` lives in `DebugLog.swift` and compiles to an empty inlinable function outside DEBUG builds, so it needs no `#if DEBUG` around it
 
-## Track identity is the market id
+## Track identity is the saved id
 
-**A track can have two ids.** When a recording is not playable in the account's market,
-Spotify substitutes one that is — a different `id` and `uri` for what a listener would call
-the same song. Spotify's Web API, which the app calls only for search and the top lists, and
-only once the listener connected their own app (`WebAPI/`), names both, returning the
-substitute as `id` and the id you asked for under `linked_from`. Which one you get depends
-on the endpoint and on `market`.
+**A song can have two ids.** Where a recording is not available in the account's market,
+Spotify plays another one, with another id and uri. The **saved id** is the one a playlist, an
+album or the library holds; the **substitute** is the one that plays. In one library 108 of 325
+liked songs had one. The known pair is Xavier Rudd, "The Letter": saved
+`459GknUJgpky3io0y482bi`, substitute in DE `7FcObTmCbQYyC8qzlTL2SE`.
 
-**The rule: the app keys everything on the id the API returned, and never rewrites it.**
-Store keys, favorites, queue position, playback, writes — all the market id. Nothing in the
-app reconstructs an original, and no code should start.
+**The rule: the app keys everything on the id the list, the library or the context names, and
+never swaps it for another.** Store keys, favorites, queue, playback and writes all use it.
+Every system that lists tracks names the saved id: the Web API, spclient and the queue. All
+measured on 2026-12-22; `plans/open/track-identity-across-spotify-systems.md` has the tables.
 
-The reason is that reconstruction is no longer possible. Search now runs on pathfinder, which
-returns the market recording and carries **no `linked_from`** — there is nothing to trade the
-substitute back for, and the substitute looks canonical from every angle. spclient is
-id-faithful: it returns whatever id you ask for, so it hydrates entities without ever
-introducing a second identity. Measured against a known pair on 2026-08-13 (Xavier Rudd, "The
-Letter": original `459GknUJgpky3io0y482bi`, DE substitute `7FcObTmCbQYyC8qzlTL2SE`); the
-detail is in `plans/done/single-grant-partner-api.md`.
+**The one exception is what is playing.** In the Connect cluster `uri` can be the substitute:
+for the current track when Soloist plays, for every row when the web player does. The saved id
+is beside it, in `metadata.requested_uri`. Read a cluster's track through
+`ProvidedTrack.requestedUri`, not `uri`. The raw uri is kept only as `QueueItem.deviceUri`, for
+a skip to that row.
 
-So the choice is only *which* id every path agrees on, and the market id is the one every
-path can produce. Send `market=from_token` everywhere it is supported and let the answer
-stand: that is what makes a searched track and a saved track the same track.
+**Reads and writes are literal.** Asked about the substitute, the library answers "not saved"
+for a song saved under its other id. Saving the substitute makes a second entry, and removing
+one leaves the other. "The Letter" is in the library twice because a test here did that.
 
-**This reverses the earlier rule**, which normalised back to the original through a
-`RelinkableTrackCodable` protocol. The two plans that introduced it were deleted on
-2026-09-29 and are in git history. That rule existed because Spotify's
-[relinking docs](https://developer.spotify.com/documentation/web-api/concepts/track-relinking)
-require the original id for Web API writes. It stopped being available once search moved to
-pathfinder, and the mismatch it caused was live: a relinked track favorited from search saved
-one id while the library row held the other, so the heart did not light and removal missed.
+**Search and the top tracks can name a substitute**, so a song found there can show as not saved
+while the library holds it under its saved id. That is a known gap, not something to fix by
+rewriting ids; the plan has the option. Albums have the same gap: another edition has its own
+id, and nothing in its metadata links the two.
 
-**Relinking is many-to-one**, which the market id inherits: several saved recordings can
-substitute to the same playable one, so a library page can name the same track twice, and two
-pages can each name it once. Collections keyed by track id must tolerate that — `AppStore`
-deduplicates `savedTrackIds` across the whole list, and anything building a dictionary from
-track ids uses `uniquingKeysWith:` rather than `uniqueKeysWithValues:`, which traps. A knock-on
-to expect rather than fix: a list can be shorter than the total Spotify reports, since that
-counts saved entries and the list counts tracks.
+**One identity per track, or the store corrupts.** Two ids for one row mean the queue points at
+a key `store.tracks` misses. A song and its substitute are two entries, each with its own album.
 
-What the old rule was *right* about, and what still holds: **one identity per track, or the
-store corrupts.** Two ids for one song means the queue points at a key `store.tracks` misses,
-the track re-fetches forever behind a placeholder, and the recovery loader writes a second
-entity. Consistency is the requirement; which id carries it is not.
-
-**Writes with a market id work** — measured on 2026-08-13, against the relinked pair above.
-Spotify's docs warn that a substitute id "will likely return an error or other unexpected
-result" for saves and removals; it does not. Saving and removing "The Letter" by its market id
-both succeeded, and the proof is not the UI, which updates optimistically, but Spotify's own
-collection service pushing the change back over Mercury:
-
-```
-hm://collection/collection/<user>/json
-{"items":[{"type":"track",…,"removed":true, "identifier":"7FcObTmCbQYyC8qzlTL2SE"}]}
-{"items":[{"type":"track",…,"removed":false,"identifier":"7FcObTmCbQYyC8qzlTL2SE","addedAt":1786605160}]}
-```
-
-`addedAt` matches the second the request was sent, so the write was recorded rather than
-accepted and dropped — and the collection service names the track by its **market** id, the
-same one pathfinder returns. The removal also cleared an entry that had been saved under the
-*original* id, which says Spotify resolves the relink on write rather than keying entries
-literally. That is the reading, not a certainty: the library was not re-snapshotted first.
-
-**There is more than one track-shaped response**, which is the part that bites. Pathfinder
-answers with its own shape for search results and the top tracks and artists, and spclient's
-metadata has its own (album and artist pages, playlist rows and Liked Songs are hydrated
-through it), and the Web API has a third for the same search and top lists once the listener's
-own app is connected; each has its own `Track` initializer in
-`PartnerAPI/PathfinderEntities.swift`, `PartnerAPI/SpclientEntities.swift` or
-`WebAPI/WebAPIEntities.swift`. The failure
-mode is a hand-written conversion that reintroduces an original id from somewhere: the
-request looks correct and the store is wrong.
+**A list can name one track twice**: a playlist or a queue holds what was added to it, and a
+library page read after a save repeats a row of the page before. `AppStore` deduplicates
+`savedTrackIds` across the whole list, and anything building a dictionary from track ids uses
+`uniquingKeysWith:` rather than `uniqueKeysWithValues:`, which traps.
 
 **When adding or changing a track-returning request:**
 
-- send `market=from_token` where the endpoint supports it, as spclient's metadata does, so
-  the id matches what pathfinder and playback use;
-- do not project or read `linked_from`; if a response carries one, ignore it;
-- build entities through those initializers — `Track(pathfinder:)` and its siblings,
-  `Track(spclient:id:)` — rather than field by field. A hand-written conversion is how
-  `/search` once came to disagree with everything around it while looking reasonable;
-- where a response is read without one, as the queue reads the cluster's uris, take the id
-  in the uri as given (`SpotifyURI.trackId(from:)`).
+- take the id as the response gives it, and do not look up or project another one. spclient
+  names a substitute under `alternative`, which only says whether the track plays;
+- send `market=from_token` where the endpoint supports it, as spclient's metadata and the Web
+  API's search do: it decides what is said about playability, not the id;
+- build entities through the initializers in `PartnerAPI/PathfinderEntities.swift`,
+  `PartnerAPI/SpclientEntities.swift` and `WebAPI/WebAPIEntities.swift`, one per response shape,
+  rather than field by field. A hand-written conversion is how `/search` once came to disagree
+  with everything around it while looking reasonable.
+
+This replaces the rule "the market id", which held from August to December 2026. It rested on
+two readings that did not hold: that pathfinder returns the market recording everywhere, and
+that Spotify resolves a substitute on write.
 
 ## State Management Architecture
 

@@ -1,7 +1,7 @@
 # Which track id each Spotify system uses, and which one the app should key on
 
-Status: **Open**, measured on 2026-12-22. The rule below is proposed, not decided: it reverses
-`AGENTS.md`, "Track identity is the market id". Nothing is built.
+Status: **Open**, measured on 2026-12-22. The rule is decided and in `AGENTS.md`, "Track identity
+is the saved id", and step 1 is built. Step 2 and the hearts of albums are open.
 Components: `Spotifly/SwiftLibrespot/Proto/Connect.swift`,
 `Spotifly/SwiftLibrespot/Public/LibrespotClient.swift`, `Spotifly/PartnerAPI/SpclientAPI.swift`,
 `Spotifly/PartnerAPI/SpclientEntities.swift`, `Spotifly/WebAPI/`, `AGENTS.md`
@@ -16,12 +16,12 @@ substitute, exactly one each.
 
 Every system that lists or stores tracks uses the saved id: the Web API, spclient, pathfinder,
 and the queue. Only the track that is playing is named by its substitute, and Spotify Connect
-sends the saved id beside it, as `requested_uri`. So the app should key on the saved id, and
-read `requested_uri` in the one place that needs it.
+sends the saved id beside it, as `requested_uri`. So the app keys on the saved id, and
+reads `requested_uri` in the one place that needs it.
 
 ## Problem
 
-### The rule in AGENTS.md rests on two claims that do not hold
+### The old rule in AGENTS.md rested on two claims that do not hold
 
 - **"Pathfinder returns the market recording."** Its Liked Songs do not: of the first 300 rows,
   93 were saved ids that have a substitute. Its search returned the same ids as the Web API's
@@ -33,9 +33,9 @@ read `requested_uri` in the one place that needs it.
 So #263 and #264 do not change which ids those lists show. The concern in the body of #263, that
 pathfinder gave the market id there, was wrong.
 
-### What goes wrong in the app today
+### What went wrong in the app
 
-From the measured ids and from reading the code, not yet reproduced in the app:
+From the measured ids and from reading the code. Step 1 fixes the first two:
 
 - A playlist, album or Liked Songs row is marked as playing by comparing uris
   (`TrackTableRow.isPlaying`). For a song with a substitute they differ, so no row is marked.
@@ -111,7 +111,7 @@ cluster in that answer, and after that from the dealer on every change.
 queue. Nothing is compared or merged with another source. Track names come from spclient by id.
 Soloist's WebSocket also has a queue, which the app does not read; it covers only this Mac.
 
-So one queue carries both kinds of id today, because the app reads `uri` and ignores
+So one queue carried both kinds of id before step 1, because the app read `uri` and ignored
 `requested_uri`: with Soloist playing, the current track is the substitute and its neighbours
 are saved ids.
 
@@ -124,6 +124,10 @@ Album of the original, started on Soloist with `skip_to`:
 | saved id | plays the row |
 | substitute, no index | plays it as an extra track, then the album from the same song again |
 | substitute and index | plays the row |
+
+The web player answers the first two the same way (measured with "Messages", the album's second
+song): the saved id plays the row with one track before it, the substitute plays an extra track
+and then the album from its first song.
 
 ### Finding the substitute through spclient
 
@@ -166,7 +170,7 @@ page, and saving it there makes a second entry. Playing is not affected: the clu
 album's saved id as its context. The step below does not change this, and no single field would:
 only the songs' substitutes lead to the other edition.
 
-### Proposed rule
+### The rule
 
 **The app keys on the saved id: the id a list, the library or a context names.**
 
@@ -204,12 +208,12 @@ fits the rule: each table and list keeps the id its source named, and those are 
 | `TrackService.unavailableTrackIds` | the id asked for | no change |
 | `PlayerModel.playback`, `queue`, `queueEntries` | the cluster's `uri`: a substitute for the current track, and for every row while the web player plays | **saved id from `requested_uri`, and the raw `uri` beside it** |
 
-#### Step 1, needed: both ids in the queue's rows
+#### Step 1, built: both ids in the queue's rows
 
 - `QueueItem` and `QueueEntry` carry the saved id, which the store is asked with, and the
   device's own `uri`, which only `skip_next` to a row sends back. `Queue.nextRows` takes that uri
-  from the store's track today, so changing the id alone would send the web player a uri it did
-  not list. Whether it would accept one is not measured.
+  from the row (`deviceUri`), since the store's track would send the web player a uri it did not
+  list. Whether it would accept one is not measured.
 - `PlaybackState.trackUri` becomes the saved uri. Nothing needs the raw one there.
 - `requested_uri` is used only when it names a track; otherwise `uri` stands.
 
@@ -218,11 +222,11 @@ What follows from it, without a further change:
 - the playing row is marked in albums, playlists and Liked Songs
 - the bar's heart and the row's heart are about the same entry
 - "add to playlist", song radio and "go to album" in the bar's menu use the song that was
-  started; today they use the substitute, so its id goes into the playlist
+  started, where they used the substitute before
 - no second metadata request, and no change of cover or spelling, when a queued song starts:
   the row and the current track are one entry. The length shown stays the cluster's
-- a double-click on an earlier queue row names a track the context holds. While the web player
-  plays, it names the substitute without an index today, which on Soloist played an extra track
+- a double-click on an earlier queue row names a track the context holds, where it named the
+  substitute without an index before, which played an extra track
 
 #### Step 2, optional: the substitute as a field of `Track`
 
@@ -249,9 +253,9 @@ Lists, the library and writes know one id, so a second one beside each row would
 a lookup. Merging the two entries would lose which album a song was saved from; album names differ
 in 41 of the 108 pairs.
 
-#### Comments and tests that say the old rule
+#### Comments and tests that said the old rule
 
-`AppStore` (`loadLibraryPage`, `setSavedTrackIds`, `appendSavedTrackIds`), `Entities`
+Changed with step 1: `AppStore` (`loadLibraryPage`, `setSavedTrackIds`, `appendSavedTrackIds`), `Entities`
 (`SearchResults`, `uniqued()`, `PaginationState.advance`), `TrackTableRow.isPlaying`,
 `TrackService.toggleFavorite` and `loadAllFavorites`, the headers of `SpclientEntities`,
 `PathfinderEntities`, `WebAPIEntities` and `WebAPIClient`, and the test names in
@@ -262,7 +266,6 @@ in 41 of the 108 pairs.
 - `me/albums` and `me/library/contains` for albums on the Web API: the token used had no library
   scope
 - `skip_next` to a row by its saved id while the web player plays
-
 - phone, desktop app and librespot-based speakers as the playing device. librespot's source has
   no `requested_uri`; the fallback to `uri` covers a device that sends none
 - Web API writes and its player commands
@@ -271,11 +274,16 @@ in 41 of the 108 pairs.
 
 ## Verification
 
-For the rule, in a Debug build with "The Letter" played from its album, from Liked Songs and from
-a playlist, on Soloist and on the web player:
+Step 1, checked on 2026-12-22 in a Debug build with songs that have a substitute:
 
-- the row is marked as playing, and the bar's heart is lit
-- the heart takes that entry out and puts it back, with no second entry in the library
-- a double-click on a queue row, before and after the current one, plays that row on both devices
-- "add to playlist" from the bar adds the saved id
-- unit tests decode a recorded cluster of each device
+- Soloist, "Friday I'm In Love" (Phoebe Bridgers) from Liked Songs, whose substitute is not saved:
+  its row is marked as playing, and the bar's heart is lit
+- web player, "The Letter" from its album: the 12 rows after it show, and a click on the third
+  plays that song. The three before it stay in the queue
+- an earlier row: the command the app now sends plays the row on the web player, and the old one
+  did not (see "Playing by the wrong id"). The double-click itself was not made in the app
+- unit tests: a substituted current track, a substituted row, a `requested_uri` that names no
+  track, and a click on a substituted row
+
+Not checked: the marked row on an album and a playlist page, "add to playlist" from the bar, and
+taking a heart out and putting it back.

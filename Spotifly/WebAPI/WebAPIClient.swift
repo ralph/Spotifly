@@ -14,8 +14,9 @@ import Foundation
 /// results per type and request (eleven answers 400 "Invalid limit"), more with `offset`. One
 /// request can ask for every type at once. Without a market a track names no playability, so
 /// every request names `from_token`, which takes the `user-read-private` scope; asked without
-/// it, search answers 403 "Insufficient client scope". A track found that way comes back under
-/// its market id, the same one pathfinder gave ("The Letter": `7FcObTmCbQYyC8qzlTL2SE`).
+/// it, search answers 403 "Insufficient client scope". A result can be the
+/// recording that plays in place of a saved one, as it can from pathfinder ("The Letter":
+/// `7FcObTmCbQYyC8qzlTL2SE`).
 nonisolated struct WebAPIClient: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
