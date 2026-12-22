@@ -1,0 +1,131 @@
+# Pushing a tag vX.Y.Z tests, builds, signs and notarizes that version and leaves it as a draft
+# release. Publishing the draft starts cask.yml. RELEASE.md has the steps and the secrets.
+#
+# Run by hand, it does the same and publishes nothing: the zip is on the run's page. A pull request
+# that touches the release gets an unsigned build, without the secrets.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to build. Nothing is published.
+        default: 0.0.0
+  pull_request:
+    paths: [release/**, .github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version || '0.0.0' }}
+
+jobs:
+  test:
+    # A pull request runs them already.
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/test.yml
+
+  build:
+    needs: test
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    # Holds the signing secrets. It waits for an approval, and takes only main and v* tags.
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        run: |
+          version="${VERSION#v}"
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo "::error::$VERSION is not a version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # Above 14, the last build made by hand.
+          echo "BUILD=$((GITHUB_RUN_NUMBER + 14)).$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      # Before the build: a tag without its changelog section stops here.
+      - name: Write the release notes
+        if: github.event_name == 'push'
+        run: release/notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+
+      - name: Build without signing
+        if: github.event_name == 'pull_request'
+        run: release/build.sh "$VERSION" "$BUILD" --unsigned
+
+      - name: Build, sign and notarize
+        if: github.event_name != 'pull_request'
+        env:
+          CERTIFICATE: ${{ secrets.CERTIFICATES_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATES_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY_FILE: ${{ runner.temp }}/notary.p8
+        run: |
+          # The keychain and the files go with the runner, which GitHub throws away after the job.
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          # Without this, codesign asks for access to the key and waits forever.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          base64 --decode <<< "$NOTARY_KEY" > "$NOTARY_KEY_FILE"
+
+          release/build.sh "$VERSION" "$BUILD"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Spotifly
+          path: build/release/Spotifly-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.md
+          retention-days: 7
+
+  draft:
+    needs: build
+    if: ${{ !failure() && !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # A second try goes on with the draft of the first, and never touches a published release.
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag \
+            --title "Spotifly ${TAG#v}" --notes-file notes.md
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::error::$TAG is published already. Tag a new version."
+            exit 1
+          fi
+          gh release upload "$TAG" "Spotifly-${TAG#v}.zip" --clobber

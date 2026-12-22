@@ -1,182 +1,96 @@
-# Spotifly Release Process
+# Releasing Spotifly
 
-This document describes how to create and publish a new release of Spotifly.
+GitHub builds the release. A tag `vX.Y.Z` starts `.github/workflows/release.yml`, which tests,
+builds, signs and notarizes that version and leaves it as a draft release. Publishing the draft
+starts `.github/workflows/cask.yml`, which points the Homebrew cask at it.
 
-## Prerequisites
+## Steps
 
-- Xcode installed and working
-- **Apple Developer account** (paid, $99/year) configured in Xcode
-- GitHub CLI (`gh`) installed and authenticated
-- Write access to the `ralph/homebrew-spotifly` repository
+1. Give the version its section in `CHANGELOG.md`: a new heading `## [X.Y.Z] - YYYY-MM-DD` below
+   `## [Unreleased]`, with the entries under it. Set `MARKETING_VERSION` in the Xcode project to
+   the same version, for Debug builds; the release takes its version from the tag. Merge both.
+2. Tag the merge and push that one tag:
 
-## Release Steps
+   ```bash
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
 
-### 1. Update Version Number
+3. Approve the run under **Actions**. It takes about ten minutes.
+4. Open the draft under **Releases**. The notes are the lead of each changelog entry; edit them
+   there. Download the zip and try the app.
+5. Publish the draft. A minute later `brew upgrade spotifly` has it.
 
-In Xcode:
-1. Open the project in Xcode
-2. Select the **Spotifly** project in the navigator
-3. Select the **Spotifly** target
-4. Go to the **General** tab
-5. Update the **Version** field (e.g., `1.0`, `1.1`, `2.0`)
-6. The **Build** number can stay the same or be incremented
+The changelog in `ralph/homebrew-spotifly` is not updated by this. It is written by hand.
 
-### 2. Commit Your Changes
-
-Make sure all your changes are committed to git:
-
-```bash
-git status
-git add -A
-git commit -m "Prepare for v1.0 release"
-```
-
-### 3. Run the Release Script
+With the first release made this way, delete the release `latest` and its tag on both
+repositories. They were remade by hand for every version, and would stay on 2.0.3:
 
 ```bash
-./release.sh
+gh release delete latest --cleanup-tag --repo ralph/Spotifly
 ```
-
-The script will guide you through the entire process with interactive prompts.
-
-### 4. Follow the Interactive Steps
-
-The script will pause at each step and provide clear instructions:
-
-#### Step 1: Create Archive
-- In Xcode, go to **Product → Archive**
-- Wait for the archive to complete
-- Keep the Organizer window open
-
-#### Step 2: Validate Archive
-- In the Organizer, click **Validate App**
-- Choose **Developer ID**
-- Wait for validation to complete
-- Ensure validation passes
-
-#### Step 3: Distribute and Notarize
-- Click **Distribute App**
-- Choose **Developer ID**
-- Choose **Upload** (sends to Apple for notarization)
-- Wait 2-5 minutes for notarization to complete
-
-#### Step 4: Export Notarized App
-- Click **Distribute App** again
-- Choose **Developer ID**
-- Choose **Export** (NOT Upload this time)
-- Export to `~/Desktop/Spotifly-Export`
-
-### 5. Automatic Completion
-
-After you export the notarized app, the script automatically:
-- Verifies the app is properly signed and notarized
-- Creates a ZIP file
-- Uploads to GitHub Releases in the `ralph/homebrew-spotifly` repository
-- Tags as both `v{VERSION}` and `latest`
-- Updates the Homebrew Cask formula with the new version and SHA256
-- Commits and pushes the formula changes
-
-### 6. Done!
-
-The release is complete and published. Users can install immediately:
 
 ```bash
-brew upgrade ralph/spotifly/spotifly
+gh release delete latest --cleanup-tag --repo ralph/homebrew-spotifly
 ```
 
-Or for new installations:
+If a run fails, use **Re-run failed jobs**. If the version itself needs a fix, delete the draft
+and the tag, merge the fix, and tag again. Do not do that once the release is published: take
+the next version.
+
+## A build without a release
+
+This does all of it but publishes nothing. The zip is on the run's page for a week:
 
 ```bash
-brew install ralph/spotifly/spotifly
+gh workflow run Release --repo ralph/Spotifly -f version=2.1.0
 ```
 
-## What Gets Released?
+On a Mac, `release/build.sh` is the same build; its first lines say what it needs. A pull request
+that touches `release/` or the workflow gets an unsigned build.
 
-- **Archived app**: Optimized for Release (Product → Archive uses Release configuration)
-- **Code signing**: Signed with Developer ID Application certificate
-- **Notarization**: Notarized by Apple (no Gatekeeper warnings!)
-- **Optimizations**: Full compiler optimizations enabled
-- **Architecture**: arm64 only (Apple Silicon)
-- **ZIP file**: Contains notarized `Spotifly.app` bundle
-- **Location**: `ralph/homebrew-spotifly` releases (NOT the source code repo)
+## Setting it up
 
-## Replacing an Existing Release
+Two environments hold the secrets, under **Settings → Environments** in `ralph/Spotifly`. An
+environment keeps them from every other workflow and branch.
 
-If you need to replace an existing release (e.g., to fix signing issues):
+| Environment | Restricted to | Approval |
+| --- | --- | --- |
+| `release` | branch `main`, tags `v*` | required reviewer |
+| `homebrew` | tags `v*` | none: publishing the release was the decision |
 
-1. Run `./release.sh` as normal
-2. When prompted that the release already exists, type `y` to replace it
-3. The script will delete the old release and create a new one with the same version
+| Environment | Secret | What it is |
+| --- | --- | --- |
+| `release` | `CERTIFICATES_P12` | base64 of the **Developer ID Application** certificate with its key, as `.p12` |
+| `release` | `CERTIFICATES_PASSWORD` | the password set when exporting it |
+| `release` | `NOTARY_KEY` | base64 of an App Store Connect API key (`.p8`) |
+| `release` | `NOTARY_KEY_ID` | that key's Key ID |
+| `release` | `NOTARY_ISSUER_ID` | the Issuer ID shown above the keys |
+| `homebrew` | `TAP_DEPLOY_KEY` | the private half of a deploy key of `ralph/homebrew-spotifly` that may write |
 
-## Verification
+- **The certificate** is exported from Keychain Access → My Certificates. Two of the same name
+  are there: take the one that expires in **2031**. Export it alone.
+- **The API key** is made at App Store Connect → Users and Access → Integrations, with the
+  Developer role. Apple lets you download it once.
+- **The deploy key** is made for this and used for nothing else.
 
-The Homebrew formula is automatically updated by the release script. You can verify the release:
+`release/Spotifly.provisionprofile` is no secret: every released app contains it. Without it
+macOS does not start an app that uses the keychain group. It is good until 2044, but it names
+the certificates it accepts. After a new certificate, archive and export once in Xcode and copy
+`Contents/embedded.provisionprofile` out of the exported app.
 
-```bash
-brew upgrade ralph/spotifly/spotifly
-```
+## What is released
 
-Or for new installations:
+- `Spotifly-X.Y.Z.zip` on `ralph/Spotifly`, which the cask and the website link to.
+- arm64 only, the standard with the macOS 27 SDK.
+- Signed with Developer ID, with the hardened runtime, notarized and stapled.
+- Not sandboxed: a sandboxed app cannot start Spotify's Soloist
+  (`plans/done/soloist-playback.md`). Soloist itself is not in the zip; the app downloads it.
 
-```bash
-brew install ralph/spotifly/spotifly
-```
+## When it goes wrong
 
-## Troubleshooting
-
-**"Release v1.0 already exists"**
-- The script will ask if you want to replace it
-- Type `y` to replace, or `n` to abort and update the version number
-
-**Validation failed: "LSApplicationCategoryType"**
-- This is already configured in the project (set to `public.app-category.music`)
-- If you see this error, the Xcode project may need to be updated
-
-**Notarization takes too long**
-- Notarization usually takes 2-5 minutes
-- You can check status at https://developer.apple.com/account
-- If it fails, check the email associated with your Apple Developer account for details
-
-**"Exported app not found"**
-- Make sure you exported to `~/Desktop/Spotifly-Export`
-- The script looks for `Spotifly.app` in this exact location
-
-**Verification failed**
-- The script verifies the app is properly notarized using `spctl`
-- If verification fails, you can choose to continue anyway
-- Check that your Developer ID certificate is valid in Xcode preferences
-
-## Build Configuration Details
-
-### Release Settings
-
-The Release configuration includes:
-- **Optimization Level**: `-O` (Optimize for Speed)
-- **Whole Module Optimization**: Enabled
-- **Architecture**: The standard architectures. The project sets no `ARCHS` or
-  `EXCLUDED_ARCHS`. With the macOS 27 SDK, the standard is arm64 only
-- **Code Signing**: Automatic with Developer ID
-- **Hardened Runtime**: Enabled
-- **App Sandbox**: Off since the change for Spotify's Soloist, which a sandboxed app cannot
-  start (`plans/done/soloist-playback.md`). The first launch moves what the app kept in the
-  old container out of it (`ContainerMigration`)
-
-### Code Signing and Notarization
-
-The app is:
-1. **Signed** with your Developer ID Application certificate
-2. **Notarized** by Apple's notary service
-3. **Verified** with `spctl` before upload
-
-This ensures users don't see Gatekeeper warnings when opening the app.
-
-### Dependencies
-
-Nothing needs building before the Archive. The app is Swift throughout. Soloist is not in
-the bundle: the app downloads it from Spotify when the user sets it up.
-
-## Notes
-
-- The release script expects the homebrew-spotifly repository at `~/code/spotifly/homebrew-spotifly`
-- Exported apps are saved to `~/Desktop/Spotifly-Export` and cleaned up after upload
-- Both the source repo and homebrew-spotifly repo must have clean working directories
+- **`Unable to find runner` or no such Xcode**: GitHub retires both. Change `runs-on` and
+  `DEVELOPER_DIR` in `test.yml` and `release.yml`.
+- **`does not name the certificate this was signed with`**: the wrong certificate was exported,
+  or it is new. See the profile above.
+- **Apple's answer was Invalid**: Apple's reasons are in the log, right above.
+- **The cask did not change**: re-run the Cask workflow from **Actions**.

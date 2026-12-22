@@ -1,0 +1,29 @@
+# The unit tests, on every pull request and every push to main. A release runs them too.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # The app needs the macOS 27 SDK. GitHub retires runners and Xcodes: change it in release.yml too.
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test
+        run: |
+          xcodebuild test -project Spotifly.xcodeproj -scheme Spotifly -configuration Debug \
+            -destination 'platform=macOS' -only-testing:SpotiflyTests \
+            GENERATE_INFOPLIST_FILE=YES CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,37 @@
+# Publishing a release points the Homebrew cask in ralph/homebrew-spotifly at it.
+name: Cask
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    if: startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    # Holds the key that may push to the tap. It takes only v* tags.
+    environment: homebrew
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ralph/homebrew-spotifly
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+      - name: Update the cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Spotifly-$version.zip" --dir "$RUNNER_TEMP"
+          sha256="$(sha256sum "$RUNNER_TEMP/Spotifly-$version.zip" | cut -d ' ' -f 1)"
+          sed -i -e "s/^  version \".*\"/  version \"$version\"/" \
+            -e "s/^  sha256 \".*\"/  sha256 \"$sha256\"/" Casks/spotifly.rb
+          git diff
+          if git diff --quiet; then echo "Nothing changed."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -a -m "Update Spotifly to version $version"
+          git push
