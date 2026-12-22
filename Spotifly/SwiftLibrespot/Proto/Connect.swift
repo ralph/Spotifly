@@ -176,9 +176,14 @@ public nonisolated struct ConnectDeviceInfo: Sendable {
     }
 
     /// Reads another device's entry in the cluster; fields not read keep this device's
-    /// defaults.
+    /// defaults. Those read start at zero, which is what a field missing from the wire means:
+    /// a muted device sends no volume, and this device's own default is full.
     public static func parse(from data: Data) -> ConnectDeviceInfo {
         var info = ConnectDeviceInfo()
+        info.canPlay = false
+        info.volume = 0
+        info.name = ""
+        info.deviceType = .unknown
         for field in ProtobufReader.fields(in: data) {
             switch field.number {
             case 1: info.canPlay = field.bool
