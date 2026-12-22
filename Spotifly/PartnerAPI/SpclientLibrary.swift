@@ -58,12 +58,37 @@ nonisolated struct SpclientAlbum: Decodable, Sendable {
 /// `metadata/4/artist/<gid>`, the part of it the library shows: the name and the portrait,
 /// whose images have the album cover's shape (measured 2026-12-21: 160, 320 and 640 pixels).
 nonisolated struct SpclientArtist: Decodable, Sendable {
+    /// One release, under every id Spotify keeps it as: a reissue or another market's version.
+    struct Release: Decodable, Sendable {
+        struct Album: Decodable, Sendable {
+            let gid: String?
+        }
+
+        let album: [Album]?
+    }
+
     let name: String?
     let portraitGroup: SpclientTrack.Album.CoverGroup?
+    let albumGroup: [Release]?
+    let singleGroup: [Release]?
+    let compilationGroup: [Release]?
 
     enum CodingKeys: String, CodingKey {
         case name
         case portraitGroup = "portrait_group"
+        case albumGroup = "album_group"
+        case singleGroup = "single_group"
+        case compilationGroup = "compilation_group"
+    }
+
+    /// The artist's own releases, one id each: the first Spotify lists, which is the one the
+    /// web player opens. Measured on Daft Punk, 2026-12-22: of a release listed twice, the first
+    /// id carries the full release date and the second only the year. What the artist only
+    /// appears on is left out, as pathfinder's discography left it out.
+    var releaseIds: [String] {
+        [albumGroup, singleGroup, compilationGroup].flatMap { $0 ?? [] }
+            .compactMap { $0.album?.first?.gid.flatMap(SpotifyGID.base62(fromGID:)) }
+            .uniqued()
     }
 }
 
