@@ -105,13 +105,15 @@ final class ArtistService {
         let releaseIds = metadata.releaseIds
         // An album the store already knows with its type and date is not read again. One from the
         // start page or a search may lack them, and the page groups and sorts by both.
-        let known = releaseIds.compactMap { store.albums[$0] }.filter { $0.albumType != nil && $0.releaseDate != nil }
-        let knownIds = Set(known.map(\.id))
-        let fetched = try await spclientAPI.albumEntities(ids: releaseIds.filter { !knownIds.contains($0) })
+        let known = Dictionary(uniqueKeysWithValues: releaseIds.compactMap { id in
+            store.albums[id].flatMap { $0.albumType != nil && $0.releaseDate != nil ? (id, $0) : nil }
+        })
+        let fetched = try await spclientAPI.albumEntities(ids: releaseIds.filter { known[$0] == nil })
         try Task.checkCancellation()
 
-        // Newest first, as the web player lists them. The dates sort as text, being ISO.
-        let albums = (known + fetched.values).sorted { ($0.releaseDate ?? "") > ($1.releaseDate ?? "") }
+        // Newest first, as the web player lists them. The dates sort as text, being ISO, and the
+        // sort is stable, so releases of one day keep the artist's order.
+        let albums = releaseIds.compactMap { known[$0] ?? fetched[$0] }.sorted { ($0.releaseDate ?? "") > ($1.releaseDate ?? "") }
         store.upsertArtist(artist)
         store.upsertAlbums(Array(fetched.values))
         store.setArtistAlbums(albums.map(\.id), for: artist.id)
