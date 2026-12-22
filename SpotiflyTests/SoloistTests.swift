@@ -113,6 +113,11 @@ struct SoloistEventTests {
         #expect(try event(#"{"type":"auth_state","logged_in":true,"is_active":\#(isActive)}"#).plays == nil)
     }
 
+    /// Recorded from Soloist 2.1.1.4 on 2026-12-22.
+    @Test func `the volume is read from the socket`() throws {
+        #expect(try event(#"{"type":"volume_changed","volume":3}"#) == SoloistEvent(volume: 3))
+    }
+
     /// Only `playback_state` names it, so the messages between two of them leave it.
     @MainActor
     @Test func `the playing quality stays until the next one is named`() {
@@ -167,6 +172,12 @@ struct SoloistOutputTests {
     @Test func `a chosen device goes to Soloist as -d, the system output as nothing`() {
         #expect(SoloistEngine.outputArguments("BuiltInSpeakerDevice") == ["-d", "BuiltInSpeakerDevice"])
         #expect(SoloistEngine.outputArguments(nil) == [])
+    }
+
+    @Test func `a known volume goes to Soloist as -i, silence included`() {
+        #expect(SoloistEngine.volumeArguments(70) == ["-i", "70"])
+        #expect(SoloistEngine.volumeArguments(0) == ["-i", "0"])
+        #expect(SoloistEngine.volumeArguments(nil) == [])
     }
 
     @Test func `a chosen device that is no longer listed is gone`() {
