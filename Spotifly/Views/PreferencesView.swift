@@ -79,20 +79,26 @@ private struct WebAPISection: View {
         Section {
             if account.isSetUp {
                 LabeledContent("webapi.client_id") {
-                    HStack {
-                        Text(verbatim: account.tokens?.clientId ?? "")
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                        Button("webapi.sign_out") { account.signOut() }
-                    }
+                    Text(verbatim: account.tokens?.clientId ?? "")
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
-                LabeledContent("webapi.connected") {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                LabeledContent("webapi.status") {
+                    HStack {
+                        // A dot and grey text, so the state does not read as a second button.
+                        Image(systemName: "circle.fill")
+                            .imageScale(.small)
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
+                        Text("webapi.connected")
+                            .foregroundStyle(.secondary)
+                        Button("webapi.sign_out") { account.signOut() }
+                            .padding(.leading, 8)
+                    }
                 }
             } else {
                 HStack {
-                    TextField("webapi.client_id", text: $clientId)
+                    TextField("webapi.client_id", text: $clientId, prompt: Text("webapi.client_id.prompt"))
                         .textContentType(.none)
                         .autocorrectionDisabled()
                     if account.isSigningIn {

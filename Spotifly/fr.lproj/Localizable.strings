@@ -359,9 +359,11 @@
 "soloist.error.keeps_stopping" = "Soloist s'arrête sans cesse. Vérifiez la clé, puis saisissez-la à nouveau.";
 
 /* Search and top content through the listener's own Web API app */
-"webapi.section" = "Recherche";
-"webapi.footer" = "La recherche et vos titres et artistes les plus écoutés viennent de la Web API de Spotify, par une app que vous enregistrez vous-même. Créez-la sur developer.spotify.com/dashboard avec l'URI de redirection de.rvdh.spotifly://callback, puis collez ici son client id.";
+"webapi.section" = "Votre app Spotify";
+"webapi.footer" = "La recherche et vos titres et artistes les plus écoutés passent alors par la Web API officielle de Spotify. Créez une app sur developer.spotify.com/dashboard avec l'URI de redirection de.rvdh.spotifly://callback, puis collez ici son client ID.";
 "webapi.client_id" = "Client ID";
+"webapi.client_id.prompt" = "Depuis le tableau de bord Spotify";
+"webapi.status" = "État";
 "webapi.sign_in" = "Connecter";
 "webapi.sign_out" = "Déconnecter";
 "webapi.connected" = "Connectée";
