@@ -70,4 +70,37 @@ nonisolated enum LibraryCollection {
         }
         return found
     }
+
+    /// One entry of a set, as `paging` lists it: the uri and the second it was saved.
+    struct Item: Equatable, Sendable {
+        let uri: String
+        let addedAt: Int64
+    }
+
+    /// `PageRequest`: 1 username, 2 set, 3 the token of the page before, 4 the most items to
+    /// return.
+    static func pageRequest(username: String, set: String, token: String?, limit: Int) -> Data {
+        ProtobufWriter.message { message in
+            message.string(field: 1, username)
+            message.string(field: 2, set)
+            if let token {
+                message.string(field: 3, token)
+            }
+            message.varint(field: 4, limit)
+        }
+    }
+
+    /// `PageResponse`: 1 the items, each 1 uri and 2 the second it was added; 2 the token of
+    /// the next page, absent on the last. The set comes sorted by uri, not by date (measured
+    /// 2026-12-22: 373 items in `collection`, tracks and albums mixed, in one page of 5000).
+    static func page(in response: Data) -> (items: [Item], next: String?) {
+        let fields = ProtobufReader.fields(in: response)
+        let items = fields.filter { $0.number == 1 }.compactMap { field -> Item? in
+            let item = field.fields
+            guard let uri = item.last(1)?.string, !uri.isEmpty else { return nil }
+            return Item(uri: uri, addedAt: item.last(2)?.int64 ?? 0)
+        }
+        let next = fields.last(2)?.string
+        return (items, next?.isEmpty == false ? next : nil)
+    }
 }

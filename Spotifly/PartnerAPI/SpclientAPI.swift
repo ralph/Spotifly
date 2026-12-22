@@ -193,12 +193,17 @@ nonisolated struct SpclientAPI: Sendable {
 
     /// Track metadata for a base62 id, the form the rest of the app uses.
     func track(id: String) async throws -> SpclientTrack {
+        try await metadata(SpclientTrack.self, kind: "track", id: id)
+    }
+
+    /// One entity's metadata, `metadata/4/<kind>/<gid>`: a track, an album or an artist.
+    private func metadata<Entity: Decodable>(_: Entity.Type, kind: String, id: String) async throws -> Entity {
         guard let gid = SpotifyGID.gid(fromBase62: id) else {
             throw SpclientError.invalidId(id)
         }
 
-        let url = Self.baseURL.appending(path: "metadata/4/track/\(gid)")
-        return try await decode(SpclientTrack.self, from: get(url))
+        let url = Self.baseURL.appending(path: "metadata/4/\(kind)/\(gid)")
+        return try await decode(Entity.self, from: get(url))
     }
 
     /// How many metadata requests are allowed to be in the air at once.
@@ -221,21 +226,39 @@ nonisolated struct SpclientAPI: Sendable {
     /// absent id and stops asking for it: a request that failed for a reason that might not
     /// recur must not be recorded as a track that does not exist.
     func tracks(ids: [String]) async throws -> [String: SpclientTrack] {
+        try await metadata(SpclientTrack.self, kind: "track", ids: ids)
+    }
+
+    /// Album metadata for many ids, read as `tracks(ids:)` reads tracks.
+    func albums(ids: [String]) async throws -> [String: SpclientAlbum] {
+        try await metadata(SpclientAlbum.self, kind: "album", ids: ids)
+    }
+
+    /// Artist metadata for many ids, read as `tracks(ids:)` reads tracks.
+    func artists(ids: [String]) async throws -> [String: SpclientArtist] {
+        try await metadata(SpclientArtist.self, kind: "artist", ids: ids)
+    }
+
+    private func metadata<Entity: Decodable & Sendable>(
+        _: Entity.Type,
+        kind: String,
+        ids: [String],
+    ) async throws -> [String: Entity] {
         guard !ids.isEmpty else { return [:] }
 
-        var found: [String: SpclientTrack] = [:]
+        var found: [String: Entity] = [:]
 
         for start in stride(from: 0, to: ids.count, by: Self.metadataConcurrency) {
             let wave = ids[start ..< min(start + Self.metadataConcurrency, ids.count)]
 
-            try await withThrowingTaskGroup(of: (String, SpclientTrack?).self) { group in
+            try await withThrowingTaskGroup(of: (String, Entity?).self) { group in
                 for id in wave {
-                    group.addTask { try await (id, trackIfPresent(id: id)) }
+                    group.addTask { try await (id, metadataIfPresent(Entity.self, kind: kind, id: id)) }
                 }
-                for try await (id, track) in group {
-                    guard let track else { continue }
+                for try await (id, entity) in group {
+                    guard let entity else { continue }
 
-                    found[id] = track
+                    found[id] = entity
                 }
             }
         }
@@ -243,11 +266,11 @@ nonisolated struct SpclientAPI: Sendable {
         return found
     }
 
-    /// Nil for the two cases that mean "there is no such track", so they can be told apart
+    /// Nil for the two cases that mean "there is no such entity", so they can be told apart
     /// from a request that merely failed.
-    private func trackIfPresent(id: String) async throws -> SpclientTrack? {
+    private func metadataIfPresent<Entity: Decodable>(_: Entity.Type, kind: String, id: String) async throws -> Entity? {
         do {
-            return try await track(id: id)
+            return try await metadata(Entity.self, kind: kind, id: id)
         } catch let SpclientError.requestFailed(status, _) where status == 404 {
             return nil
         } catch SpclientError.invalidId {
@@ -609,6 +632,30 @@ nonisolated struct SpclientAPI: Sendable {
         }
         return found
     }
+
+    /// Everything in one of the library's sets, `collection` (saved tracks and albums) or
+    /// `artist` (followed artists), in the order the service keeps it: by uri.
+    func libraryItems(set: String) async throws -> [LibraryCollection.Item] {
+        let username = try await requireUsername()
+        var items: [LibraryCollection.Item] = [], token: String?
+        repeat {
+            let answer = try await send(
+                method: "POST",
+                path: "collection/v2/paging",
+                encoded: LibraryCollection.pageRequest(username: username, set: set, token: token, limit: Self.libraryPageSize),
+                format: LibraryCollection.format,
+                reading: true,
+            )
+            let page = LibraryCollection.page(in: answer)
+            items += page.items
+            // A page that brings nothing ends the list, whatever token it names.
+            token = page.items.isEmpty ? nil : page.next
+        } while token != nil
+        return items
+    }
+
+    /// How many items one `paging` request asks for. A library of a few hundred comes in one.
+    private static let libraryPageSize = 2000
 
     /// Saves tracks, albums and artists, by uri; following an artist is saving it.
     func saveToLibrary(uris: [String]) async throws {

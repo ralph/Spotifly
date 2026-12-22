@@ -62,25 +62,63 @@ final class AlbumService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.albumsPagination) { offset in
-                let page = try await self.partnerAPI.libraryAlbums(offset: offset, sort: self.sort)
-                // A force refresh cancels this run and starts another. Cancellation is
-                // cooperative, so without this the superseded page would still be
-                // written — over the reset its replacement just performed.
+                // The collection lists every saved album at once, so the first page reads it
+                // all and the pages after it are cut from what it read.
+                if offset == 0 {
+                    let order = try await self.readLibraryOrder()
+                    // A force refresh cancels this run and starts another. Cancellation is
+                    // cooperative, so without this the superseded page would still be
+                    // written — over the reset its replacement just performed.
+                    try Task.checkCancellation()
+                    self.libraryOrder = order
+                }
+
+                let ids = Array(self.libraryOrder.ids.dropFirst(offset).prefix(Self.libraryPageLimit))
+                let fetched = try await self.spclientAPI.albums(ids: ids.filter { !self.libraryOrder.read.contains($0) })
                 try Task.checkCancellation()
+                self.store.upsertAlbums(fetched.compactMap { Album(spclient: $0.value, id: $0.key) })
 
-                let albums = page.entities.compactMap { Album(pathfinder: $0) }
-                self.store.upsertAlbums(albums)
-
-                let albumIds = albums.map(\.id)
+                // An album Spotify no longer has drops out rather than leaving a blank row.
+                let albumIds = ids.filter { self.store.albums[$0] != nil }
                 if offset == 0 {
                     self.store.setUserAlbumIds(albumIds)
                 } else {
                     self.store.appendUserAlbumIds(albumIds)
                 }
 
-                return (page.items?.count ?? 0, page.totalCount ?? 0)
+                return (ids.count, self.libraryOrder.ids.count)
             }
         }
+    }
+
+    /// How many saved albums one page shows.
+    private static let libraryPageLimit = 50
+
+    /// The saved albums in the order shown, and those whose metadata was read for the sort.
+    private var libraryOrder: (ids: [String], read: Set<String>) = ([], [])
+
+    /// The saved albums from the collection, in the chosen order. The collection keeps them by
+    /// uri, with the second each was saved: newest first needs nothing more, but a sort by
+    /// title or artist reads every album first, which then needs no reading per page.
+    private func readLibraryOrder() async throws -> (ids: [String], read: Set<String>) {
+        let saved = try await spclientAPI.libraryItems(set: "collection")
+            .filter { $0.uri.hasPrefix("spotify:album:") }
+            .sorted { $0.addedAt > $1.addedAt }
+        let ids = saved.compactMap { SpotifyURI.id(from: $0.uri, kind: "album") }
+        guard sort != .recentlyAdded else { return (ids, []) }
+
+        let fetched = try await spclientAPI.albums(ids: ids)
+        try Task.checkCancellation()
+        let albums = ids.compactMap { id in fetched[id].flatMap { Album(spclient: $0, id: id) } }
+        store.upsertAlbums(albums)
+
+        let sorted = albums.sorted { first, second in
+            if sort == .artist, first.artistName != second.artistName {
+                return first.artistName.localizedStandardCompare(second.artistName) == .orderedAscending
+            }
+            return first.name.localizedStandardCompare(second.name) == .orderedAscending
+        }
+        return (sorted.map(\.id), Set(ids))
     }
 
     /// Sorts the saved albums anew, reading the list again from its first page.
