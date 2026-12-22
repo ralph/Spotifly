@@ -51,9 +51,7 @@ final class TrackService {
         partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
         favoriteStatusFetcher: ((_ trackIds: [String]) async throws -> [String: Bool])? = nil,
-        metadataFetcher: @escaping (_ trackIds: [String]) async throws -> [String: Track] = { trackIds in
-            try await SpclientAPI().trackEntities(ids: trackIds)
-        },
+        metadataFetcher: ((_ trackIds: [String]) async throws -> [String: Track])? = nil,
     ) {
         self.store = store
         self.partnerAPI = partnerAPI
@@ -61,7 +59,7 @@ final class TrackService {
         self.favoriteStatusFetcher = favoriteStatusFetcher ?? { trackIds in
             try await spclientAPI.libraryContains(uris: trackIds.map { "spotify:track:\($0)" })
         }
-        self.metadataFetcher = metadataFetcher
+        self.metadataFetcher = metadataFetcher ?? { try await spclientAPI.trackEntities(ids: $0) }
     }
 
     // MARK: - Track Metadata

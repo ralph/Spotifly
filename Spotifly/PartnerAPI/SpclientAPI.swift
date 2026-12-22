@@ -555,47 +555,41 @@ nonisolated struct SpclientAPI: Sendable {
 
     /// A playlist's revision and every row.
     func playlistRows(id: String) async throws -> PlaylistRows {
-        let rows = try await firstRows(id: id, length: PlaylistRows.maximum)
-        // Every row a playlist can hold is asked for. A partial list would put the wrong song at
-        // an index, which the service refuses anyway.
-        guard rows.contents.truncated != true else {
-            throw SpclientError.malformedResponse
-        }
-        return rows
+        try await decode(PlaylistRows.self, from: playlistData(id: id, decorate: "revision", length: PlaylistRows.maximum))
     }
 
     /// A playlist's details and its rows: `length` from the first, all of them by default.
     /// Spotify answering 404 is `PartnerAPIError.notFound(.playlist)`.
     func playlist(id: String, length: Int = PlaylistRows.maximum) async throws -> (details: RootlistPage.Details, rows: PlaylistRows) {
-        var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
-            URLQueryItem(name: "decorate", value: "revision,attributes,length,owner"),
-            URLQueryItem(name: "from", value: "0"),
-            URLQueryItem(name: "length", value: String(length)),
-        ]))
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
         let data: Data
         do {
-            data = try await send(request, reading: true)
+            data = try await playlistData(id: id, decorate: "revision,attributes,length,owner", length: length)
         } catch let SpclientError.requestFailed(status, _) where status == 404 {
             throw PartnerAPIError.notFound(.playlist)
         }
         // The answer is the rootlist's details for one playlist, with its rows beside them.
-        let rows = try decode(PlaylistRows.self, from: data)
-        guard length < PlaylistRows.maximum || rows.contents.truncated != true else {
-            throw SpclientError.malformedResponse
-        }
-        return try (decode(RootlistPage.Details.self, from: data), rows)
+        return try (decode(RootlistPage.Details.self, from: data), decode(PlaylistRows.self, from: data))
     }
 
     /// A playlist's revision and its first `length` rows, which may be all of them or not.
     func firstRows(id: String, length: Int) async throws -> PlaylistRows {
+        try await decode(PlaylistRows.self, from: playlistData(id: id, decorate: "revision", length: length))
+    }
+
+    /// A playlist read: what `decorate` names, and its first `length` rows. Asked for every row a
+    /// playlist can hold, it must get them: a partial list would put the wrong song at an index.
+    private func playlistData(id: String, decorate: String, length: Int) async throws -> Data {
         var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
-            URLQueryItem(name: "decorate", value: "revision"),
+            URLQueryItem(name: "decorate", value: decorate),
             URLQueryItem(name: "from", value: "0"),
             URLQueryItem(name: "length", value: String(length)),
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        return try await decode(PlaylistRows.self, from: send(request, reading: true))
+        let data = try await send(request, reading: true)
+        if length >= PlaylistRows.maximum, try decode(PlaylistRows.self, from: data).contents.truncated == true {
+            throw SpclientError.malformedResponse
+        }
+        return data
     }
 
     // MARK: - Library

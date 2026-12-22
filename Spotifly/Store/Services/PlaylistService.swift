@@ -42,11 +42,7 @@ final class PlaylistService {
     ) {
         self.store = store
         self.spclientAPI = spclientAPI
-        self.trackService = trackService ?? TrackService(
-            store: store,
-            spclientAPI: spclientAPI,
-            metadataFetcher: { try await spclientAPI.trackEntities(ids: $0) },
-        )
+        self.trackService = trackService ?? TrackService(store: store, spclientAPI: spclientAPI)
         self.profileService = profileService ?? ProfileService(store: store, spclientAPI: spclientAPI)
     }
 
@@ -181,11 +177,9 @@ final class PlaylistService {
 
     /// Makes sure the playlist's metadata *and* its track list are in the store.
     ///
-    /// Only what is missing goes over the network: a playlist that came from the
-    /// library list or a search result already has its metadata, so just its tracks
-    /// are fetched; on a second visit nothing is. Concurrent callers share one run,
-    /// and the run outlives a caller whose view was torn down mid-flight — see
-    /// `InFlightRequests`.
+    /// One read for its details and rows, then only the tracks the store lacks; on a second
+    /// visit nothing goes over the network. Concurrent callers share one run, and the run
+    /// outlives a caller whose view was torn down mid-flight — see `InFlightRequests`.
     func ensurePlaylistLoaded(playlistId: String) async throws {
         guard store.playlists[playlistId]?.tracksLoaded != true else { return }
 
@@ -199,10 +193,8 @@ final class PlaylistService {
     /// Re-fetches a playlist's track list, ignoring the cached copy.
     ///
     /// Reordering needs exactly this: it updates the store optimistically, so the
-    /// cache holds the very order a rollback has to undo. Only the tracks are
-    /// re-fetched — a reorder cannot change a playlist's metadata, so making the
-    /// rollback depend on a second request that can fail on its own would only give
-    /// it another way to leave the wrong order in place.
+    /// cache holds the very order a rollback has to undo. The details and rows come back in
+    /// the same read, so the rollback depends on one request, not two.
     ///
     /// It shares `ensurePlaylistLoaded`'s key, and therefore has to keep its
     /// postcondition — a caller can join either one. So a playlist that is somehow
@@ -254,8 +246,7 @@ final class PlaylistService {
             return PlaylistItem(uid: uid, trackId: trackId)
         }
         try await trackService.ensureTracksLoaded(trackIds: entries.map(\.trackId))
-        let owner = details.ownerUsername ?? ""
-        let names = await ownerNames(for: owner.isEmpty ? [] : [owner])
+        let names = await ownerNames(for: details.ownerUsername.map { [$0] } ?? [])
         try Task.checkCancellation()
 
         // An item whose track did not resolve would be a row the view cannot render.
@@ -264,8 +255,9 @@ final class PlaylistService {
         var playlist = Playlist(
             rootlist: details,
             id: playlistId,
-            ownerName: names[owner],
-            mosaic: mosaics[playlistId]?.images ?? store.playlists[playlistId]?.images,
+            ownerName: details.ownerUsername.flatMap { names[$0] },
+            mosaic: mosaics[playlistId].flatMap { $0.revision == details.revision ? $0.images : nil }
+                ?? store.playlists[playlistId]?.images,
         )
         playlist.items = items
         playlist.totalDurationMs = totalDurationMs
@@ -346,8 +338,8 @@ final class PlaylistService {
     }
 
     /// Reads a playlist's cover again after a change, which answers nothing about the sizes
-    /// Spotify makes of it: the store's `ImageSet` would go on showing the old one. One page of
-    /// one item, since nothing else moved. The change went through either way, so a failed read
+    /// Spotify makes of it: the store's `ImageSet` would go on showing the old one. One row,
+    /// since nothing else moved. The change went through either way, so a failed read
     /// leaves the old cover until the playlist is next loaded.
     private func refreshCover(of playlistId: String) async {
         do {

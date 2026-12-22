@@ -265,7 +265,7 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Transport
 
-    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylist` answers
+    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylistContents` answers
     /// with `data.playlistV2`, not `data.searchV2`, so the shape below `data` is the
     /// operation's business. Search call sites name `PathfinderResponse<…>` and are unchanged.
     ///
