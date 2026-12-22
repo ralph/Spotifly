@@ -79,6 +79,12 @@ final class SoloistEngine {
 
     private(set) var volumeNormalization = VolumeNormalization.stored
 
+    /// Soloist's volume in percent, as it last reported it. It does not remember it itself: 2.1
+    /// starts at 40 every time, unless it is told otherwise.
+    private var volume = UserDefaults.standard.object(forKey: volumeKey) as? Int
+
+    nonisolated static let volumeKey = "soloistVolume"
+
     private var process: Process?
     private var socket: URLSessionWebSocketTask?
     private var isStarting = false
@@ -200,7 +206,6 @@ final class SoloistEngine {
 
         let process = Process()
         process.executableURL = executable
-        // No volume: Soloist starts at its own default, 40, and keeps its own after that.
         process.arguments = [
             "-n", Self.deviceName,
             "-D", Self.data.path,
@@ -208,7 +213,7 @@ final class SoloistEngine {
             "-z", "512",
             "-w", "127.0.0.1:0",
             "--volume-normalization", volumeNormalization.rawValue,
-        ] + Self.outputArguments(outputDevice)
+        ] + Self.outputArguments(outputDevice) + Self.volumeArguments(volume)
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
@@ -422,6 +427,10 @@ final class SoloistEngine {
                 playsOnWhenReady = false
             }
         }
+        if let reported = event.volume, reported != volume {
+            volume = reported
+            UserDefaults.standard.set(reported, forKey: Self.volumeKey)
+        }
         guard let loggedIn = event.loggedIn else { return }
         status = loggedIn ? .ready : .waitingForPairing
         if loggedIn {
@@ -521,21 +530,28 @@ final class SoloistEngine {
     nonisolated static func outputArguments(_ uid: String?) -> [String] {
         uid.map { ["-d", $0] } ?? []
     }
+
+    nonisolated static func volumeArguments(_ volume: Int?) -> [String] {
+        volume.map { ["-i", String($0)] } ?? []
+    }
 }
 
 /// The parts of Soloist's socket messages the engine reads: `auth_state` says whether it is
-/// paired, and `playback_state`, sent on every change, whether it plays and at what quality.
+/// paired, `playback_state`, sent on every change, whether it plays, at what quality and how
+/// loud, and `volume_changed` the volume alone.
 nonisolated struct SoloistEvent: Decodable, Equatable {
     var loggedIn: Bool?
     var status: String?
     var isActive: Bool?
     var audioQuality: PlayingQuality?
+    var volume: Int?
 
     enum CodingKeys: String, CodingKey {
         case status
         case isActive = "is_active"
         case loggedIn = "logged_in"
         case audioQuality = "audio_quality"
+        case volume
     }
 
     /// Whether Soloist plays. It also mirrors what another device plays, as the inactive one.
