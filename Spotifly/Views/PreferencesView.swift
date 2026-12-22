@@ -258,7 +258,8 @@ private struct SoloistSection: View {
 }
 
 /// The quality Spotify streams to Soloist at. Spotify stores it for the device, as the phone's
-/// Settings → Media quality does, and Soloist takes it from the next song on. Empty until read.
+/// Settings → Media quality does. Soloist takes it from the next song on, but keeps what it has
+/// already loaded in a higher quality (`PlayingQuality`). Empty until read.
 private struct QualityPicker: View {
     private let engine = SoloistEngine.shared
 
@@ -271,24 +272,13 @@ private struct QualityPicker: View {
             },
         )) {
             ForEach(AudioQuality.allCases, id: \.self) { quality in
-                Text(Self.title(quality)).tag(Optional(quality))
+                Text(verbatim: quality.title).tag(Optional(quality))
             }
         }
         .disabled(engine.audioQuality == nil)
         Text(verbatim: engine.audioQualityError ?? String(localized: "soloist.quality.next_song"))
             .font(.caption)
             .foregroundStyle(engine.audioQualityError == nil ? .secondary : Color.red)
-    }
-
-    private static func title(_ quality: AudioQuality) -> LocalizedStringKey {
-        switch quality {
-        case .automatic: "soloist.quality.automatic"
-        case .low: "soloist.quality.low"
-        case .normal: "soloist.quality.normal"
-        case .high: "soloist.quality.high"
-        case .veryHigh: "soloist.quality.very_high"
-        case .lossless: "soloist.quality.lossless"
-        }
     }
 }
 

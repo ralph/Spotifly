@@ -86,6 +86,32 @@ struct SoloistEventTests {
         #expect(active == SoloistEvent(loggedIn: nil))
     }
 
+    /// The `audio_quality` of messages recorded from Soloist 2.1.1.4 on 2026-12-22.
+    @Test(arguments: [
+        (#"{"tier":"lossless","source_bit_depth":24}"#, String(localized: "soloist.quality.lossless_bits \(24)")),
+        (#"{"tier":"lossless","source_bit_depth":null}"#, AudioQuality.lossless.title),
+        (#"{"tier":"very_high","source_bit_depth":null}"#, AudioQuality.veryHigh.title),
+        (#"{"tier":"high","source_bit_depth":null}"#, AudioQuality.high.title),
+        (#"{"tier":"normal","source_bit_depth":null}"#, AudioQuality.normal.title),
+        (#"{"tier":"unknown","source_bit_depth":null}"#, nil),
+    ])
+    func `the playing quality is read from the socket`(quality: String, title: String?) throws {
+        let state = try event(#"{"type":"playback_state","status":"playing","audio_quality":\#(quality),"volume":0,"is_active":true}"#)
+
+        #expect(state.loggedIn == nil)
+        #expect(try #require(state.audioQuality).title == title)
+    }
+
+    /// Only `playback_state` names it, so the messages between two of them leave it.
+    @MainActor
+    @Test func `the playing quality stays until the next one is named`() {
+        let engine = SoloistEngine.shared
+        let quality = PlayingQuality(tier: "lossless", sourceBitDepth: 16)
+        engine.apply(SoloistEvent(audioQuality: quality))
+        engine.apply(SoloistEvent())
+        #expect(engine.playingQuality == quality)
+    }
+
     @MainActor
     @Test func `the engine is ready once Soloist is paired`() {
         let engine = SoloistEngine.shared

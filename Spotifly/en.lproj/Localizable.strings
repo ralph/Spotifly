@@ -342,7 +342,8 @@
 "soloist.quality.high" = "High (160 kbit/s)";
 "soloist.quality.very_high" = "Very High (320 kbit/s)";
 "soloist.quality.lossless" = "Lossless (FLAC)";
-"soloist.quality.next_song" = "Spotify keeps this for Soloist, as the Spotify app’s Media quality does. It takes effect from the next song.";
+"soloist.quality.lossless_bits %lld" = "Lossless · %lld-bit";
+"soloist.quality.next_song" = "Spotify keeps this for Soloist, as the Spotify app’s Media quality does. It takes effect from the next song; songs already loaded in a higher quality keep it.";
 "soloist.quality.failed" = "Spotify did not take the change.";
 "soloist.quality.unreadable" = "Spotify could not be asked for the quality. Open Settings again to retry.";
 "speakers.set_up_soloist" = "Set Up Soloist to Play on This Mac";

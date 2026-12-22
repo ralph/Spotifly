@@ -52,6 +52,9 @@ final class SoloistEngine {
     private(set) var audioQuality: AudioQuality?
     private(set) var audioQualityError: String?
 
+    /// The quality the current song plays at, whatever the setting says.
+    private(set) var playingQuality: PlayingQuality?
+
     /// The name the account's device lists show for this Mac.
     static let deviceName = "Spotifly"
 
@@ -260,6 +263,7 @@ final class SoloistEngine {
         socket?.cancel()
         socket = nil
         playsOnWhenReady = false
+        playingQuality = nil
         guard let process else { return }
         self.process = nil
         await Self.end(process.processIdentifier)
@@ -403,6 +407,9 @@ final class SoloistEngine {
     }
 
     func apply(_ event: SoloistEvent) {
+        if let quality = event.audioQuality, quality != playingQuality {
+            playingQuality = quality
+        }
         guard let loggedIn = event.loggedIn else { return }
         status = loggedIn ? .ready : .waitingForPairing
         if loggedIn {
@@ -491,11 +498,14 @@ final class SoloistEngine {
     }
 }
 
-/// The part of a Soloist socket message the engine reads: `auth_state` says whether it is paired.
+/// The parts of Soloist's socket messages the engine reads: `auth_state` says whether it is
+/// paired, and `playback_state`, sent on every change, what quality it plays.
 nonisolated struct SoloistEvent: Decodable, Equatable {
-    let loggedIn: Bool?
+    var loggedIn: Bool?
+    var audioQuality: PlayingQuality?
 
     enum CodingKeys: String, CodingKey {
         case loggedIn = "logged_in"
+        case audioQuality = "audio_quality"
     }
 }

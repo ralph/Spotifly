@@ -61,6 +61,13 @@ struct NowPlayingInspector: View {
                         .font(.subheadline)
                         .foregroundStyle(.tertiary)
                 }
+                if player.isPlayingHere {
+                    // A space while a song loads, so what is below does not jump.
+                    Text(verbatim: SoloistEngine.shared.playingQuality?.title ?? " ")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                }
             }
             .lineLimit(1)
         }
