@@ -143,6 +143,29 @@ It is cheap, if it is ever needed:
   found the exact substitute for 30 of 36.
 - The ISRC is the same on both sides for 91 of 108 pairs.
 
+### Albums
+
+Albums have the same problem without the link. An album the account's country does not have is
+restricted like a track, but its metadata names no `alternative`. Its songs still play, each
+through its own substitute, and those are on another edition of the album with another id.
+
+Measured on the 48 saved albums, of which 16 are restricted in DE:
+
+| Asked | Result for the 16 |
+|---|---|
+| spclient `metadata/4/album`, Web API `albums/{id}` | the saved id, all of its songs listed; no `alternative` and no `linked_from` |
+| songs without a substitute | 2, on one album |
+| editions the substitutes are on | one for 10 albums, two or three for 5, eleven for one compilation |
+| Web API album search by title and artist | the saved id never; the edition with most of the substitutes for 12 |
+| artist page (spclient) | the saved id never; that edition for all 16 |
+| `collection/v2/contains` | the saved id is saved, that edition is not |
+| `canonical_uri` | that edition for 8, another album for 8 |
+
+So a third of the saved albums shows as not saved when reached from search or from the artist's
+page, and saving it there makes a second entry. Playing is not affected: the cluster keeps the
+album's saved id as its context. The step below does not change this, and no single field would:
+only the songs' substitutes lead to the other edition.
+
 ### Proposed rule
 
 **The app keys on the saved id: the id a list, the library or a context names.**
@@ -236,8 +259,8 @@ in 41 of the 108 pairs.
 
 ### Not measured
 
-- whether albums have a substitute of their own, and so whether a saved album can be missed in
-  search the same way
+- `me/albums` and `me/library/contains` for albums on the Web API: the token used had no library
+  scope
 - `skip_next` to a row by its saved id while the web player plays
 
 - phone, desktop app and librespot-based speakers as the playing device. librespot's source has
