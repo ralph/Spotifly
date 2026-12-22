@@ -62,9 +62,59 @@ private struct GeneralSettingsView: View {
                 }
             }
             .pickerStyle(.segmented)
+            WebAPISection()
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
+    }
+}
+
+/// The listener's own Web API app, which search and the top tracks and artists run on once it
+/// is connected (`WebAPIAccount`).
+private struct WebAPISection: View {
+    private let account = WebAPIAccount.shared
+    @State private var clientId = ""
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            if account.isSetUp {
+                LabeledContent("webapi.client_id") {
+                    HStack {
+                        Text(verbatim: account.tokens?.clientId ?? "")
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Button("webapi.sign_out") { account.signOut() }
+                    }
+                }
+                LabeledContent("webapi.connected") {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+            } else {
+                HStack {
+                    TextField("webapi.client_id", text: $clientId)
+                        .textContentType(.none)
+                        .autocorrectionDisabled()
+                    if account.isSigningIn {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Button("webapi.sign_in") {
+                        Task { await account.signIn(clientId: clientId) }
+                    }
+                    .disabled(account.isSigningIn || !WebAPIAccount.isClientId(clientId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()))
+                }
+                Button("webapi.open_dashboard") { openURL(WebAPIAccount.dashboardURL) }
+            }
+            if let failure = account.failure {
+                Text(verbatim: failure)
+                    .foregroundStyle(.red)
+            }
+        } header: {
+            Text("webapi.section")
+        } footer: {
+            Text("webapi.footer")
+        }
     }
 }
 

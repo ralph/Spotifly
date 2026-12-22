@@ -357,3 +357,19 @@
 "soloist.error.expired" = "Spotifys Soloist-Version ist abgelaufen. Versuche es später noch einmal.";
 "soloist.error.no_key" = "Gib deinen Soloist-Key ein.";
 "soloist.error.keeps_stopping" = "Soloist beendet sich immer wieder. Prüfe den Key und gib ihn erneut ein.";
+
+/* Search and top content through the listener's own Web API app */
+"webapi.section" = "Suche";
+"webapi.footer" = "Die Suche und deine meistgehörten Songs und Künstler*innen kommen über eine App, die du selbst bei Spotify registrierst, aus der Web API. Lege sie unter developer.spotify.com/dashboard mit der Redirect-URI de.rvdh.spotifly://callback an und füge hier ihre Client-ID ein.";
+"webapi.client_id" = "Client-ID";
+"webapi.sign_in" = "Verbinden";
+"webapi.sign_out" = "Trennen";
+"webapi.connected" = "Verbunden";
+"webapi.open_dashboard" = "Dashboard öffnen";
+"webapi.error.client_id" = "Eine Client-ID hat 32 Zeichen, 0–9 und a–f, wie das Dashboard sie zeigt.";
+"webapi.error.not_set_up" = "Keine Web-API-App verbunden.";
+"webapi.error.needs_own_app" = "Spotify beantwortet diese Suche für Spotifly nicht mehr. Verbinde unter Einstellungen → Allgemein deine eigene Spotify-App, um wieder zu suchen.";
+"webapi.error.cancelled" = "Die Anmeldung wurde abgebrochen.";
+"webapi.error.other_account" = "Diese Anmeldung war für ein anderes Spotify-Konto als das, mit dem Spotifly angemeldet ist.";
+"webapi.error.sign_in_again" = "Spotify hat die Verbindung zu deiner App beendet. Verbinde sie unter Einstellungen → Allgemein neu.";
+"webapi.error.rate_limited" = "Spotify bremst Anfragen deiner App. Versuch es gleich noch einmal.";

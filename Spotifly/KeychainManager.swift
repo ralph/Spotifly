@@ -90,6 +90,24 @@ nonisolated enum KeychainManager {
         load(key: soloistKey, service: soloistService).map { String(decoding: $0, as: UTF8.self) }
     }
 
+    // MARK: - The listener's own Web API app
+
+    private static let webAPIService = "com.spotifly.webapi"
+    private static let webAPITokensKey = "tokens"
+
+    /// One item, as the keymaster grant is kept, and for the same reason: the values belong together.
+    static func saveWebAPITokens(_ tokens: WebAPITokens) throws {
+        try save(key: webAPITokensKey, data: JSONEncoder().encode(tokens), service: webAPIService)
+    }
+
+    static func loadWebAPITokens() -> WebAPITokens? {
+        load(key: webAPITokensKey, service: webAPIService).flatMap { try? JSONDecoder().decode(WebAPITokens.self, from: $0) }
+    }
+
+    static func clearWebAPITokens() {
+        delete(key: webAPITokensKey, service: webAPIService)
+    }
+
     // MARK: - Private Keychain Operations
 
     private static func save(key: String, data: Data, service: String) throws {
