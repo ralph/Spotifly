@@ -96,3 +96,17 @@ struct RootlistTests {
         #expect(images.variants.isEmpty)
     }
 }
+
+/// The rootlist read, against a stubbed service.
+struct RootlistReadTests {
+    /// Rows without their details would be skipped for good, so the page is refused.
+    @Test func `a page whose rows lack their details is refused`() async {
+        let api = spclientAPI { _ in
+            (Data(#"{"length":2,"contents":{"items":[{"uri":"spotify:playlist:a"},{"uri":"spotify:playlist:b"}],"metaItems":[{}]}}"#.utf8), httpResponse(200))
+        }
+
+        await #expect(throws: SpclientError.self) {
+            try await api.rootlistPage(offset: 0, limit: 50)
+        }
+    }
+}

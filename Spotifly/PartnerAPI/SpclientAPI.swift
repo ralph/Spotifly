@@ -565,7 +565,13 @@ nonisolated struct SpclientAPI: Sendable {
             URLQueryItem(name: "length", value: String(limit)),
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        return try await decode(RootlistPage.self, from: send(request, reading: true))
+        let page = try await decode(RootlistPage.self, from: send(request, reading: true))
+        // Each row has its details beside it, an empty object for a playlist that is gone. A page
+        // short of them would drop playlists while the paging counted past them.
+        guard page.contents.items?.count == page.contents.metaItems?.count else {
+            throw SpclientError.malformedResponse
+        }
+        return page
     }
 
     /// A user's display name, from the profile Spotify's own clients show; nil when the
