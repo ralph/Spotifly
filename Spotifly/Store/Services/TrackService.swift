@@ -153,8 +153,8 @@ final class TrackService {
 
     /// Toggle favorite status for a track (optimistic update).
     ///
-    /// The write goes out with the id the store holds, which is the **market** id — the one
-    /// pathfinder returned. Spotify's docs warn that a relinked substitute "will likely return
+    /// The write goes out with the id the store holds, which is the id its source named: the
+    /// market id from search, the row's own id from Liked Songs and playlists. Spotify's docs warn that a relinked substitute "will likely return
     /// an error" for saves; measured on 2026-08-13, it does not, and the collection service
     /// echoes the change back under that same id. See `AGENTS.md`.
     func toggleFavorite(trackId: String) async throws {

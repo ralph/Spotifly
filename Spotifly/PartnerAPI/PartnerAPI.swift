@@ -90,11 +90,10 @@ private nonisolated struct PathfinderErrorEnvelope: Decodable {
     let errors: [Failure]?
 }
 
-/// An album, artist or playlist union: the entity, or what Spotify answered instead of it. See
+/// An artist union: the artist, or what Spotify answered instead of it. See
 /// `PartnerAPI.entity(_:kind:)`.
 nonisolated protocol PathfinderEntityUnion {
-    /// `Album`, `Artist` or `Playlist`, their kin such as `PreRelease`, or a failure such as
-    /// `NotFound`.
+    /// `Artist`, its kin such as `PreRelease`, or a failure such as `NotFound`.
     var typename: String? { get }
     /// What a failure says about itself.
     var message: String? { get }
@@ -177,9 +176,7 @@ nonisolated struct PartnerAPI: Sendable {
         return try Self.entity(response.data?.artistUnion, kind: .artist)
     }
 
-    // MARK: - Playlist
-
-    /// The album, artist or playlist a union holds, or the error for what Spotify answered
+    /// The artist a union holds, or the error for what Spotify answered
     /// instead.
     ///
     /// The failures are named, not the successes. The web player's own code switches these
@@ -236,8 +233,8 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Transport
 
-    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylistContents` answers
-    /// with `data.playlistV2`, not `data.searchV2`, so the shape below `data` is the
+    /// Generic over the whole envelope rather than over a search payload: `home` answers
+    /// with `data.home`, not `data.searchV2`, so the shape below `data` is the
     /// operation's business. Search call sites name `PathfinderResponse<…>` and are unchanged.
     ///
     /// A failure that may pass is asked for again, unless the operation says not to; see
