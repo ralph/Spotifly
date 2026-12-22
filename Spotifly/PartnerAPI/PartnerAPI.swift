@@ -152,21 +152,6 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Album
 
-    /// An album's details *and* its track list, in one request.
-    ///
-    /// The Web API needed two — `/albums/{id}` and `/albums/{id}/tracks` — and this replaces
-    /// both. spclient can also answer albums, but its `disc[].track[]` entries carry a `gid`
-    /// and nothing else, so rendering one album would cost a request per track; measured
-    /// against Discovery, that is fifteen requests instead of one.
-    func album(id: String) async throws -> PathfinderAlbumUnion {
-        let response: PathfinderAlbumResponse = try await query(
-            .getAlbum,
-            variables: PathfinderAlbumVariables(uri: "spotify:album:\(id)"),
-        )
-
-        return try Self.entity(response.data?.albumUnion, kind: .album)
-    }
-
     // MARK: - Artist
 
     /// Who the artist is, plus a sample of their discography.
@@ -327,8 +312,8 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Transport
 
-    /// Generic over the whole envelope rather than over a search payload: `getAlbum` answers
-    /// with `data.albumUnion`, not `data.searchV2`, so the shape below `data` is the
+    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylist` answers
+    /// with `data.playlistV2`, not `data.searchV2`, so the shape below `data` is the
     /// operation's business. Search call sites name `PathfinderResponse<…>` and are unchanged.
     ///
     /// A failure that may pass is asked for again, unless the operation says not to; see
