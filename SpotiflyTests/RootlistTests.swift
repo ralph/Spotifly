@@ -75,6 +75,18 @@ struct RootlistTests {
         #expect(images.variants.first.map(\.url.absoluteString) == "https://i.scdn.co/image/ab67706f000000036df6b201e253b368b4d08486")
     }
 
+    /// A mosaic made earlier stands in for a missing cover, never for a cover of the playlist's
+    /// own.
+    @Test func `a mosaic is used only where the playlist has no cover`() throws {
+        let rows = try page().playlists
+        let mosaic = ImageSet(variants: [ImageVariant(url: URL(string: "https://mosaic.scdn.co/300/x")!, size: 300)])
+        let editorial = Playlist(rootlist: rows[0].details, id: rows[0].id, ownerName: nil, mosaic: mosaic)
+        let own = Playlist(rootlist: rows[1].details, id: rows[1].id, ownerName: nil, mosaic: mosaic)
+
+        #expect(editorial.images.variants.map(\.size) == [640, 300, 60])
+        #expect(own.images == mosaic)
+    }
+
     /// A playlist without a cover of its own has none in the list; the mosaic comes later.
     @Test func `a playlist without a cover has no art`() throws {
         let own = try page().playlists[1].details

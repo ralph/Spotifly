@@ -532,21 +532,26 @@ nonisolated struct SpclientAPI: Sendable {
         try await changePlaylist(id: id, [.moveRow(at: from, to: to)], baseRevision: current.revision)
     }
 
-    /// A playlist's revision and its rows: every row, or the first `length`.
-    func playlistRows(id: String, length: Int = PlaylistRows.maximum) async throws -> PlaylistRows {
+    /// A playlist's revision and every row.
+    func playlistRows(id: String) async throws -> PlaylistRows {
+        let rows = try await firstRows(id: id, length: PlaylistRows.maximum)
+        // Every row a playlist can hold is asked for. A partial list would put the wrong song at
+        // an index, which the service refuses anyway.
+        guard rows.contents.truncated != true else {
+            throw SpclientError.malformedResponse
+        }
+        return rows
+    }
+
+    /// A playlist's revision and its first `length` rows, which may be all of them or not.
+    func firstRows(id: String, length: Int) async throws -> PlaylistRows {
         var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
             URLQueryItem(name: "decorate", value: "revision"),
             URLQueryItem(name: "from", value: "0"),
             URLQueryItem(name: "length", value: String(length)),
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let rows = try await decode(PlaylistRows.self, from: send(request, reading: true))
-        // Where every row a playlist can hold is asked for, a partial list would put the wrong
-        // song at an index, which the service refuses anyway.
-        guard length < PlaylistRows.maximum || rows.contents.truncated != true else {
-            throw SpclientError.malformedResponse
-        }
-        return rows
+        return try await decode(PlaylistRows.self, from: send(request, reading: true))
     }
 
     // MARK: - Library
