@@ -147,6 +147,18 @@ struct ConnectMessageParsingTests {
         #expect(hidden.hidden)
         #expect(!shown.hidden)
     }
+
+    /// Protobuf leaves a zero off the wire, so a muted device's `DeviceInfo.volume`, field 2,
+    /// is missing. Soloist at volume 0 was measured so on 2026-12-22.
+    @Test func `a muted device is at zero, not at this device's own volume`() {
+        let muted = ConnectDeviceInfo.parse(from: ProtobufWriter.message {
+            $0.bool(field: 1, true)
+            $0.string(field: 3, "Spotifly")
+        })
+
+        #expect(muted.volume == 0)
+        #expect(muted.canPlay)
+    }
 }
 
 /// The context resolver's answer, which is JSON despite the protobuf `Accept`.
