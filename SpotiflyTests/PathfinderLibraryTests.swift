@@ -51,6 +51,26 @@ struct LikedSongsTests {
         #expect(store.favoritesPagination.hasMore)
     }
 
+    @Test func `the favorites' total follows a heart taken out and put back`() async throws {
+        let store = AppStore()
+        try await TrackService(store: store, spclientAPI: likedSongsSpclient()).loadFavorites()
+
+        store.removeTrackFromFavorites("41FNZsY7w7KaTQ2bjxdR6w")
+        #expect(store.favoritesPagination.total == 324)
+
+        store.addTrackToFavorites("41FNZsY7w7KaTQ2bjxdR6w")
+        #expect(store.favoritesPagination.total == 325)
+    }
+
+    @Test func `a heart before the favorites are loaded leaves their total to the load`() async throws {
+        let store = AppStore()
+        store.addTrackToFavorites("41FNZsY7w7KaTQ2bjxdR6w")
+        #expect(store.favoritesPagination.total == 0)
+
+        try await TrackService(store: store, spclientAPI: likedSongsSpclient()).loadFavorites()
+        #expect(store.favoritesPagination.total == 325)
+    }
+
     /// The same playlist for every account, which is also what the favorites view plays: any
     /// other list here would page one order and play another.
     @Test func `Liked Songs is asked for as its playlist, one page at a time`() async throws {
