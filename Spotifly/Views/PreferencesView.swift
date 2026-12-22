@@ -16,7 +16,7 @@ struct PreferencesView: View {
         TabView {
             Tab("preferences.general", systemImage: "gearshape") {
                 GeneralSettingsView()
-                    .settingsPage(height: 90)
+                    .settingsPage(height: 290)
             }
 
             Tab("preferences.playback", systemImage: "speaker.wave.3") {
