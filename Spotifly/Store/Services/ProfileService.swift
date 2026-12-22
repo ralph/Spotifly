@@ -11,7 +11,7 @@ import Foundation
 @Observable
 final class ProfileService {
     private let store: AppStore
-    private let partnerAPI: PartnerAPI
+    private let spclientAPI: SpclientAPI
 
     /// The writes' profile request, one run at a time under one key.
     private let requests = InFlightRequests<Void>()
@@ -31,12 +31,12 @@ final class ProfileService {
 
     init(
         store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
+        spclientAPI: SpclientAPI = SpclientAPI(),
         pause: @escaping SpotifyCredentials.Pause = { try await Task.sleep(for: $0) },
         network: NetworkMonitor = .shared,
     ) {
         self.store = store
-        self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
         self.pause = pause
         self.network = network
     }
@@ -116,8 +116,8 @@ final class ProfileService {
             try await self.reload()
         }
 
-        // A profile can arrive without the one field that matters — `UserProfile(pathfinder:)`
-        // is failable precisely because a nameless account cannot address a rootlist.
+        // `reload` either stores a profile or throws: a grant without a username throws
+        // `SpclientError.accountUnknown`, since such an account cannot address a rootlist.
         guard let profile = store.userProfile else {
             throw SpclientError.accountUnknown
         }
@@ -130,8 +130,8 @@ final class ProfileService {
     /// launch started offline, and fail with it; see
     /// `plans/done/list-failures-the-retry-cannot-see.md`.
     func reload() async throws {
-        let profile = try await partnerAPI.profile()
-        store.setUserProfile(UserProfile(pathfinder: profile))
+        let (username, profile) = try await spclientAPI.ownProfile()
+        store.setUserProfile(UserProfile(spclient: profile, username: username))
         answered = true
         sessionLoad?.cancel()
     }

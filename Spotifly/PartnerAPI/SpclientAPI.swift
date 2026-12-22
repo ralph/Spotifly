@@ -598,13 +598,24 @@ nonisolated struct SpclientAPI: Sendable {
     /// A user's display name, from the profile Spotify's own clients show; nil when the
     /// profile has none.
     func userName(id: String) async throws -> String? {
+        try await profile(id: id).name
+    }
+
+    /// The signed-in listener: the username the grant names, and the profile it has.
+    func ownProfile() async throws -> (username: String, profile: SpclientProfile) {
+        let username = try await requireUsername()
+        return try await (username, profile(id: username))
+    }
+
+    /// A user's public profile, without the playlists, artists and episodes it can list.
+    private func profile(id: String) async throws -> SpclientProfile {
         var request = URLRequest(url: Self.baseURL.appending(path: "user-profile-view/v3/profile/\(id)").appending(queryItems: [
             URLQueryItem(name: "playlist_limit", value: "0"),
             URLQueryItem(name: "artist_limit", value: "0"),
             URLQueryItem(name: "episode_limit", value: "0"),
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        return try await decode(SpclientProfile.self, from: send(request, reading: true)).name
+        return try await decode(SpclientProfile.self, from: send(request, reading: true))
     }
 
     /// Which of these tracks, albums and artists are in the library, keyed by id.
@@ -757,8 +768,8 @@ nonisolated struct SpclientAPI: Sendable {
     /// membership is an `ADD` or a `REM` against it rather than an endpoint of its own.
     ///
     /// Addressed by **username**, not display name: this is the account's own id, which
-    /// `profileAttributes` supplies, and the callers pass it down. The collection writes read the
-    /// same id from the grant instead (`username`), which needs no profile request.
+    /// the profile carries (`UserProfile.id`, the grant's username), and the callers pass it down.
+    /// The collection writes read it from the grant directly (`username`).
     private func changeRootlist(username: String, _ op: PlaylistOp) async throws {
         try await send(
             method: "POST",

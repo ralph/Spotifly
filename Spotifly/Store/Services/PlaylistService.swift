@@ -23,7 +23,7 @@ final class PlaylistService {
 
     /// The account's own profile. The rootlist is addressed by the account's username, so library
     /// membership cannot change before it has loaded; `UserProfile.id` *is* the username, taken
-    /// straight from `profileAttributes`.
+    /// straight from `user-profile-view`.
     private let profileService: ProfileService
 
     /// The playlist reads and the item mutations. No token is passed in: both clients run on
@@ -43,7 +43,7 @@ final class PlaylistService {
         self.store = store
         self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
-        self.profileService = profileService ?? ProfileService(store: store, partnerAPI: partnerAPI)
+        self.profileService = profileService ?? ProfileService(store: store, spclientAPI: spclientAPI)
     }
 
     // MARK: - User Playlists

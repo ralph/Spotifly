@@ -295,22 +295,6 @@ nonisolated struct PartnerAPI: Sendable {
         return home
     }
 
-    // MARK: - Profile
-
-    /// Who the listener is: id, display name and avatar.
-    func profile() async throws -> PathfinderProfile {
-        let response: PathfinderProfileResponse = try await query(
-            .profileAttributes,
-            variables: EmptyVariables(),
-        )
-
-        guard let profile = response.profile else {
-            throw PartnerAPIError.emptyPayload
-        }
-
-        return profile
-    }
-
     // MARK: - Transport
 
     /// Generic over the whole envelope rather than over a search payload: `fetchPlaylist` answers

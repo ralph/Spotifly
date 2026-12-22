@@ -256,14 +256,6 @@ struct PathfinderHomeRequestTests {
         // where the default returned 31.
         #expect(variables["sectionItemsLimit"] == nil)
     }
-
-    @Test func `profileAttributes sends no variables at all`() throws {
-        let encoded = try PartnerAPI.encodeBody(.profileAttributes, variables: EmptyVariables())
-        let json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-
-        #expect(try #require(json["variables"] as? [String: Any]).isEmpty)
-        #expect(json["operationName"] as? String == "profileAttributes")
-    }
 }
 
 /// What a second refresh does to the first.
@@ -345,42 +337,5 @@ struct HomeRefreshTests {
         #expect(store.homeErrorMessage != nil)
         #expect(!store.hasLoadedHome)
         #expect(!store.homeIsLoading)
-    }
-}
-
-/// Who the listener is, now that `/me` is gone.
-@MainActor
-struct PathfinderProfileTests {
-    /// Trimmed from a real `profileAttributes` response, 2026-08-13.
-    private let profileJSON = Data("""
-    {"data":{"me":{"profile":{
-      "accountId":"pOTWfwsjEH",
-      "avatar":{"sources":[{"height":64,"url":"https://i.scdn.co/image/ab67757000003b8202b7","width":64},
-                           {"height":300,"url":"https://i.scdn.co/image/ab6775700000ee8502b7","width":300}]},
-      "name":"llralphj","socialHandle":null,
-      "uri":"spotify:user:qixixbr0ox6sik6jc6bkv6y6y","username":"qixixbr0ox6sik6jc6bkv6y6y"}}}}
-    """.utf8)
-
-    @Test func `the profile carries what the Web API used to`() throws {
-        let response = try JSONDecoder().decode(PathfinderProfileResponse.self, from: profileJSON)
-        let decoded = try #require(response.profile)
-        let profile = try #require(UserProfile(pathfinder: decoded))
-
-        // `username`, not `accountId`: it is the string `/me` returned as `id`, so nothing that
-        // stored the old one has to be migrated.
-        #expect(profile.id == "qixixbr0ox6sik6jc6bkv6y6y")
-        #expect(profile.displayName == "llralphj")
-        #expect(profile.uri == "spotify:user:qixixbr0ox6sik6jc6bkv6y6y")
-        #expect(profile.imageURL?.absoluteString == "https://i.scdn.co/image/ab6775700000ee8502b7")
-        // Constructed, because this response has no `external_urls`.
-        #expect(profile.externalUrl == "https://open.spotify.com/user/qixixbr0ox6sik6jc6bkv6y6y")
-    }
-
-    @Test func `a profile with no username is no profile`() throws {
-        let data = Data(#"{"data":{"me":{"profile":{"name":"Someone"}}}}"#.utf8)
-        let response = try JSONDecoder().decode(PathfinderProfileResponse.self, from: data)
-        let decoded = try #require(response.profile)
-
-        #expect(UserProfile(pathfinder: decoded) == nil)
     }
 }

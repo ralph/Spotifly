@@ -9,15 +9,8 @@ import Foundation
 @testable import Spotifly
 import Testing
 
-/// Trimmed from a real `profileAttributes` response, 2026-08-13 — the same one
-/// `PathfinderProfileTests` decodes.
-private let profileJSON = Data("""
-{"data":{"me":{"profile":{
-  "accountId":"pOTWfwsjEH",
-  "avatar":{"sources":[{"height":300,"url":"https://i.scdn.co/image/ab6775700000ee8502b7","width":300}]},
-  "name":"llralphj","socialHandle":null,
-  "uri":"spotify:user:qixixbr0ox6sik6jc6bkv6y6y","username":"qixixbr0ox6sik6jc6bkv6y6y"}}}}
-""".utf8)
+/// Trimmed from a real `user-profile-view/v3/profile/<username>` response, 2026-12-22.
+private let profileJSON = Data(#"{"uri":"spotify:user:qixixbr0ox6sik6jc6bkv6y6y","name":"llralphj","image_url":"https://i.scdn.co/image/ab6775700000ee8502b798954e4ff99a4c8a1564","is_current_user":true}"#.utf8)
 
 /// Counts what each client was asked for, and answers.
 private final class Calls: @unchecked Sendable {
@@ -31,11 +24,11 @@ private final class Calls: @unchecked Sendable {
         self.failuresBeforeSuccess = failuresBeforeSuccess
     }
 
-    func profile() -> (Data, URLResponse) {
+    func profile(_ request: URLRequest) -> (Data, URLResponse) {
         lock.withLock {
             profileRequests += 1
             let status = profileRequests <= failuresBeforeSuccess ? 403 : 200
-            return (profileJSON, httpResponse(status))
+            return (profileJSON, httpResponse(status, url: request.url!))
         }
     }
 
@@ -45,6 +38,14 @@ private final class Calls: @unchecked Sendable {
             return (Data("{}".utf8), httpResponse(200, url: request.url!))
         }
     }
+
+    /// Both, by path. A CORS preflight is answered and not counted.
+    func answer(_ request: URLRequest) -> (Data, URLResponse) {
+        if request.httpMethod == "OPTIONS" {
+            return (Data(), httpResponse(200, url: request.url!))
+        }
+        return request.url?.path.contains("user-profile-view") == true ? profile(request) : rootlist(request)
+    }
 }
 
 @MainActor
@@ -52,8 +53,7 @@ private func makeService(_ calls: Calls) -> (PlaylistService, AppStore) {
     let store = AppStore()
     let service = PlaylistService(
         store: store,
-        partnerAPI: partnerAPI(transport: { _ in calls.profile() }),
-        spclientAPI: spclientAPI(transport: { calls.rootlist($0) }),
+        spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
     )
     return (service, store)
 }
@@ -263,8 +263,8 @@ struct PlaylistLibraryWriteTests {
         let calls = Calls()
         let (service, store) = makeService(calls)
 
-        let decoded = try JSONDecoder().decode(PathfinderProfileResponse.self, from: profileJSON)
-        try store.setUserProfile(UserProfile(pathfinder: #require(decoded.profile)))
+        let decoded = try JSONDecoder().decode(SpclientProfile.self, from: profileJSON)
+        store.setUserProfile(UserProfile(spclient: decoded, username: "qixixbr0ox6sik6jc6bkv6y6y"))
 
         try await service.followPlaylist(playlistId: "p1")
 
@@ -317,9 +317,9 @@ struct ProfileServiceTests {
         let calls = Calls()
         let held = AsyncGate()
         let store = AppStore()
-        let service = ProfileService(store: store, partnerAPI: partnerAPI(transport: { _ in
-            let answer = calls.profile()
-            if calls.profileRequests == 1 {
+        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { request in
+            let answer = calls.answer(request)
+            if request.httpMethod != "OPTIONS", calls.profileRequests == 1 {
                 await held.entered()
                 await held.wait()
             }
@@ -344,7 +344,7 @@ struct ProfileServiceTests {
         let store = AppStore()
         let service = ProfileService(
             store: store,
-            partnerAPI: partnerAPI(transport: { _ in calls.profile() }),
+            spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
             pause: { _ in await Task.yield() },
         )
 
@@ -364,7 +364,7 @@ struct ProfileServiceTests {
         let store = AppStore()
         let service = ProfileService(
             store: store,
-            partnerAPI: partnerAPI(transport: { _ in calls.profile() }),
+            spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
             pause: { _ in
                 await held.entered()
                 await held.wait()
@@ -387,7 +387,7 @@ struct ProfileServiceTests {
         let pauses = MainActorCounter()
         let service = ProfileService(
             store: AppStore(),
-            partnerAPI: partnerAPI(transport: { _ in calls.profile() }),
+            spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }),
             pause: { _ in
                 await MainActor.run { pauses.count += 1 }
                 await Task.yield()
@@ -404,7 +404,7 @@ struct ProfileServiceTests {
 
     @Test func `the session's load is one load`() async {
         let calls = Calls()
-        let service = ProfileService(store: AppStore(), partnerAPI: partnerAPI(transport: { _ in calls.profile() }))
+        let service = ProfileService(store: AppStore(), spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }))
 
         await service.loadForSession()
         await service.loadForSession()
@@ -414,11 +414,46 @@ struct ProfileServiceTests {
 
     @Test func `a reload asks even with a profile in the store`() async throws {
         let calls = Calls()
-        let service = ProfileService(store: AppStore(), partnerAPI: partnerAPI(transport: { _ in calls.profile() }))
+        let service = ProfileService(store: AppStore(), spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }))
 
         try await service.reload()
         try await service.reload()
 
         #expect(calls.profileRequests == 2)
+    }
+}
+
+/// Who the listener is, from spclient's `user-profile-view`.
+@MainActor
+struct OwnProfileTests {
+    @Test func `the profile carries what the Web API used to`() async throws {
+        let calls = Calls()
+        let store = AppStore()
+        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: "qixixbr0ox6sik6jc6bkv6y6y", transport: { calls.answer($0) }))
+
+        try await service.reload()
+
+        let profile = try #require(store.userProfile)
+        // The username the grant names: the string `/me` returned as `id`, so nothing that
+        // stored the old one has to be migrated.
+        #expect(profile.id == "qixixbr0ox6sik6jc6bkv6y6y")
+        #expect(profile.displayName == "llralphj")
+        #expect(profile.uri == "spotify:user:qixixbr0ox6sik6jc6bkv6y6y")
+        #expect(profile.imageURL?.absoluteString == "https://i.scdn.co/image/ab6775700000ee8502b798954e4ff99a4c8a1564")
+        // Built from the uri, because this response has no `external_urls`.
+        #expect(profile.externalUrl == "https://open.spotify.com/user/qixixbr0ox6sik6jc6bkv6y6y")
+    }
+
+    /// Such an account cannot address its rootlist, so no profile is stored and no request made.
+    @Test func `a grant without a username is no profile`() async {
+        let calls = Calls()
+        let store = AppStore()
+        let service = ProfileService(store: store, spclientAPI: spclientAPI(username: "", transport: { calls.answer($0) }))
+
+        await #expect(throws: (any Error).self) {
+            try await service.reload()
+        }
+        #expect(store.userProfile == nil)
+        #expect(calls.profileRequests == 0)
     }
 }

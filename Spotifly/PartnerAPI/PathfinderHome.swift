@@ -302,33 +302,3 @@ nonisolated struct PathfinderHomeVariables: Encodable, Sendable {
         self.deviceId = deviceId
     }
 }
-
-// MARK: - Profile
-
-/// `profileAttributes`, which is what the web client asks instead of `/me`.
-///
-/// Everything `UserProfile` holds is here: `username` is the id the Web API called `id`, `name`
-/// is `display_name`, and `avatar.sources` is `images`. Only the profile URL is absent, and that
-/// is a fixed form rather than a fact — `open.spotify.com/user/<username>`.
-nonisolated struct PathfinderProfileResponse: Decodable, Sendable {
-    struct Payload: Decodable, Sendable {
-        struct Me: Decodable, Sendable {
-            let profile: PathfinderProfile?
-        }
-
-        let me: Me?
-    }
-
-    let data: Payload?
-
-    var profile: PathfinderProfile? {
-        data?.me?.profile
-    }
-}
-
-nonisolated struct PathfinderProfile: Decodable, Sendable {
-    let username: String?
-    let name: String?
-    let uri: String?
-    let avatar: PathfinderImage?
-}
