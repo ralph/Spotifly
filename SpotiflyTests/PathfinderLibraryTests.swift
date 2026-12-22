@@ -2,65 +2,12 @@
 //  PathfinderLibraryTests.swift
 //  SpotiflyTests
 //
-//  What the library operations return, and the three ways their shapes differ from every
-//  other pathfinder response.
+//  Liked Songs as pathfinder pages it, library pagination, and kind-checked uris.
 //
 
 import Foundation
 @testable import Spotifly
 import Testing
-
-/// Trimmed from a real `libraryV3` response with `filters: ["Playlists"]`, taken with the probe
-/// on 2026-08-13.
-///
-/// The third entry is a **folder**, copied field for field from the real response rather than
-/// imagined. An earlier version of this fixture guessed that a folder arrived with no `data` at
-/// all, which made the "folders are dropped" test pass against a shape Spotify never sends — a
-/// folder carries a `uri` and a `name` like a playlist does, decodes cleanly as one, and shipped
-/// as four broken rows in the playlist list.
-private let libraryFolderJSON = """
-{"__typename":"Folder","uri":"spotify:user:qixixbr0ox6sik6jc6bkv6y6y:folder:48e4423c174bd89d",
- "name":"¯\\\\_(ツ)_/¯","folderCount":0,"playlistCount":2}
-"""
-private let libraryPlaylistsJSON = Data("""
-{"data":{"me":{"libraryV3":{
-  "__typename":"LibraryPage",
-  "totalCount":3,
-  "items":[
-    {"addedAt":{"isoString":"2026-08-01T09:07:43.019Z"},"pinned":false,
-     "item":{"__typename":"LibraryPlaylistResponse","_uri":"spotify:playlist:2Cngv8qX0kwH5vwkOY6wdJ",
-       "data":{"__typename":"Playlist","uri":"spotify:playlist:2Cngv8qX0kwH5vwkOY6wdJ",
-         "name":"relink-test","description":null,
-         "images":{"items":[{"sources":[{"url":"https://i.scdn.co/image/cover","width":null,"height":null}]}]},
-         "ownerV2":{"data":{"__typename":"User","username":"qixixbr0ox6sik6jc6bkv6y6y",
-                            "name":"llralphj"}}}}},
-    {"addedAt":{"isoString":"2026-07-02T10:00:00Z"},"pinned":true,
-     "item":{"__typename":"LibraryPlaylistResponse","_uri":"spotify:playlist:6bhqYKPyoohraJKQjSOpMe",
-       "data":{"__typename":"Playlist","uri":"spotify:playlist:6bhqYKPyoohraJKQjSOpMe",
-         "name":"Second","ownerV2":{"data":{"username":"someone","name":"Someone"}}}}},
-    {"addedAt":{"isoString":"2026-06-01T10:00:00Z"},"pinned":false,
-     "item":{"__typename":"LibraryFolderResponse",
-       "_uri":"spotify:user:qixixbr0ox6sik6jc6bkv6y6y:folder:48e4423c174bd89d",
-       "data":\(libraryFolderJSON)}}
-  ]}}}}
-""".utf8)
-
-/// From `filters: ["Albums"]`. Note `date` is an `isoString` here, where a *search* result
-/// carries only `{year}` — the same `PathfinderAlbum` type serves both.
-private let libraryAlbumsJSON = Data("""
-{"data":{"me":{"libraryV3":{
-  "totalCount":1,
-  "items":[
-    {"addedAt":{"isoString":"2025-05-08T22:00:00Z"},"pinned":false,
-     "item":{"_uri":"spotify:album:4ifWQZN7li3ij532LR1l0q",
-       "data":{"__typename":"Album","uri":"spotify:album:4ifWQZN7li3ij532LR1l0q",
-         "name":"Never/Know","type":"ALBUM",
-         "date":{"isoString":"2025-05-09T00:00:00Z","precision":"DAY"},
-         "artists":{"items":[{"uri":"spotify:artist:1GLtl8uqKmnyCWxHmw9tL4",
-                              "profile":{"name":"The Kooks"}}]},
-         "coverArt":{"sources":[{"url":"https://i.scdn.co/image/alb","width":640,"height":640}]}}}}
-  ]}}}}
-""".utf8)
 
 /// Liked Songs, trimmed from a real `fetchPlaylistContents` page taken on 2026-09-29 (the first
 /// two of 609). A playlist page like any other, which is the point: no `_uri` wrapper, no
@@ -95,73 +42,8 @@ private let likedSongsJSON = Data("""
   ]}}}}
 """.utf8)
 
-private func playlistsPage() throws -> PathfinderLibraryPage<PathfinderPlaylist> {
-    let response = try JSONDecoder().decode(
-        PathfinderLibraryResponse<PathfinderPlaylist>.self,
-        from: libraryPlaylistsJSON,
-    )
-    return try #require(response.page)
-}
-
-@MainActor
-struct PathfinderLibraryTests {
-    @Test func `the library envelope decodes down to its playlists`() throws {
-        let page = try playlistsPage()
-
-        #expect(page.totalCount == 3)
-        #expect(page.items?.count == 3)
-        #expect(page.entities.compactMap { Playlist(pathfinder: $0)?.name } == ["relink-test", "Second"])
-    }
-
-    /// **A folder is counted but cannot be shown**, which is why pagination advances by the
-    /// item count rather than by how many playlists survived — advancing by the smaller number
-    /// would re-request the difference forever and never reach the end of the list.
-    @Test func `a folder decodes as a playlist and is dropped by its uri kind`() throws {
-        let page = try playlistsPage()
-        let folder = try #require(page.entities.last)
-
-        // It decodes, and that is the whole problem: a folder carries a uri and a name, so
-        // nothing about the *shape* rejects it.
-        #expect(page.items?.count == 3)
-        #expect(page.entities.count == 3)
-        #expect(folder.name == "¯\\_(ツ)_/¯")
-
-        // Only the uri's kind tells it apart, and without an id it cannot become a Playlist.
-        #expect(folder.id == nil)
-        #expect(Playlist(pathfinder: folder) == nil)
-    }
-
-    @Test func `a library playlist becomes the fields the list view reads`() throws {
-        let first = try #require(playlistsPage().entities.first)
-        let playlist = try #require(Playlist(pathfinder: first))
-
-        #expect(playlist.id == "2Cngv8qX0kwH5vwkOY6wdJ")
-        #expect(playlist.name == "relink-test")
-        // Ownership decides whether the edit controls appear, and is compared against the
-        // logged-in user's id — which is what `username` holds here.
-        #expect(playlist.ownerId == "qixixbr0ox6sik6jc6bkv6y6y")
-        #expect(playlist.ownerName == "llralphj")
-    }
-
-    /// The library and search return the same `PathfinderAlbum` with **different date shapes** —
-    /// `{isoString}` here, `{year}` from search. A decoder written against either alone leaves
-    /// the other's albums with no release date.
-    @Test func `a library album keeps its release date`() throws {
-        let response = try JSONDecoder().decode(
-            PathfinderLibraryResponse<PathfinderAlbum>.self,
-            from: libraryAlbumsJSON,
-        )
-        let first = try #require(response.page?.entities.first)
-        let album = try #require(Album(pathfinder: first))
-
-        #expect(album.id == "4ifWQZN7li3ij532LR1l0q")
-        #expect(album.name == "Never/Know")
-        #expect(album.releaseDate == "2025-05-09")
-        #expect(album.albumType == "album")
-        #expect(album.artistName == "The Kooks")
-    }
-
-    @Test func `a search album still resolves its year-only date`() throws {
+struct PathfinderAlbumDateTests {
+    @Test func `a search album resolves its year-only date`() throws {
         let json = Data(#"{"uri":"spotify:album:a","name":"A","date":{"year":2001}}"#.utf8)
         let album = try JSONDecoder().decode(PathfinderAlbum.self, from: json)
 
@@ -291,24 +173,6 @@ struct PaginationAdvanceTests {
         #expect(state.total == 0)
         #expect(state.hasMore)
         #expect(!state.isLoaded)
-    }
-}
-
-/// The `libraryV3` variables that decide whether folders exist at all.
-struct LibraryVariableTests {
-    /// **The default has to be the flat one.** Measured 2026-08-13: `flatten: false` returns 14
-    /// items — 10 playlists and 4 folders — and hides the 24 playlists inside those folders,
-    /// while `flatten: true` with `includeFoldersWhenFlattening: false` returns all 34 and no
-    /// folder. The second is what `/me/playlists` did, so it is what the app's flat list needs.
-    /// Shipping the first is exactly what broke the playlist list.
-    @Test func `playlists are requested flat, without folders`() throws {
-        let encoded = try JSONEncoder().encode(
-            PathfinderLibraryVariables(filters: [LibraryFilter.playlists]),
-        )
-        let json = try #require(String(data: encoded, encoding: .utf8))
-
-        #expect(json.contains("\"flatten\":true"))
-        #expect(json.contains("\"includeFoldersWhenFlattening\":false"))
     }
 }
 

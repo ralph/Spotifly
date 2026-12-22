@@ -123,15 +123,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
     private static let playlistQueryHash =
         "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
 
-    /// The user's library — playlists, albums and followed artists — selected by `filters`.
-    ///
-    /// Three Web API endpoints in one document. Saved *tracks* are not part of it; they are read
-    /// as the Liked Songs playlist (`LikedSongs`), through `fetchPlaylistContents`.
-    static let libraryV3 = PathfinderOperation(
-        name: "libraryV3",
-        sha256Hash: "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455",
-    )
-
     /// Spotify's own start page: a greeting and a list of titled shelves.
     ///
     /// Shared with `homeSection` and `homePinnedSections`. This replaced `23e37f2e…`, the
