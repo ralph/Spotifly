@@ -9,14 +9,9 @@ import Foundation
 
 /// # Identity
 ///
-/// Pathfinder resolves the catalogue against the account server-side and returns one entity,
-/// whose `id` and `uri` are the identity. There is no `linked_from`, no second id, and nothing
-/// to unwind — so these conversions take the id as given.
-///
-/// That measurement is what set the app's rule rather than the other way round: pathfinder
-/// returns the market recording and offers no way back to the original, so the market id is the
-/// identity everywhere (`AGENTS.md`, "Track identity is the market id"). The Web API path was
-/// changed to match, not this one.
+/// Pathfinder names one id per entity, and these conversions take it as given (`AGENTS.md`,
+/// "Track identity is the saved id"). A search result can be the recording that plays in place
+/// of the one a list holds, and nothing in the answer says so.
 extension ImageSet {
     /// Pathfinder returns image sources with dimensions, in the same shape as the Web API's
     /// images once unwrapped.

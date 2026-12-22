@@ -63,8 +63,7 @@ nonisolated struct WebAPIAlbum: Decodable, Sendable {
     }
 }
 
-/// A track. Its `linked_from` is not read: the id it answers with is the market id, the one
-/// pathfinder and playback use (`AGENTS.md`, "Track identity is the market id").
+/// A track, under the id the answer gives (`AGENTS.md`, "Track identity is the saved id").
 nonisolated struct WebAPITrack: Decodable, Sendable {
     let id: String?
     let uri: String?

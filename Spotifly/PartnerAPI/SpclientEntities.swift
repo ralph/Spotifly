@@ -9,17 +9,16 @@ import Foundation
 
 /// # Identity
 ///
-/// spclient is **id-faithful**: asked for a track it returns that track, relinking nothing. It
-/// says that a market substitute exists (`alternative`), which only decides whether the track
-/// plays, never which id the store keeps. So it hydrates
-/// whatever identity the caller already holds without ever introducing a second one, which is
-/// what makes it the right endpoint for `ensureTracksLoaded` — that path exists to fill in ids
-/// the store already has.
+/// spclient is **id-faithful**: asked for a track it returns that track. It says that another
+/// recording plays in its place (`alternative`), which only decides whether the track plays,
+/// never which id the store keeps. So it hydrates whatever identity the caller already holds
+/// without ever introducing a second one, which is what makes it the right endpoint for
+/// `ensureTracksLoaded` — that path exists to fill in ids the store already has.
 ///
 /// The conversion still keys on the **requested** id rather than the returned `gid`. They have
 /// always matched in testing, and keying on the request means a day when they stop matching
 /// leaves a track unfilled instead of quietly adding a second entity for the same song.
-/// `AGENTS.md`, "Track identity is the market id", has the rule this serves.
+/// `AGENTS.md`, "Track identity is the saved id", has the rule this serves.
 extension Track {
     /// Nil when the response carries no name — an entity with nothing to render.
     init?(spclient track: SpclientTrack, id: String) {

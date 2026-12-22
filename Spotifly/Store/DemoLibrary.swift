@@ -227,7 +227,7 @@
             let albumTrackIds = (1 ... (album?.tracks.count ?? 1)).map { Self.trackId("\(albumId):\($0)") }
             let index = albumTrackIds.firstIndex(of: current) ?? 0
             func item(_ id: String) -> QueueItem {
-                QueueItem(uri: "spotify:track:\(id)", provider: "context", uid: "demo-\(id)")
+                QueueItem(uri: "spotify:track:\(id)", deviceUri: "spotify:track:\(id)", provider: "context", uid: "demo-\(id)")
             }
             let thisMac = devices.first { $0.thisMac == true }?.id ?? ""
             let duration = album?.tracks[index].compactMap { field -> Int? in

@@ -12,7 +12,7 @@ import Testing
 
 @MainActor
 private func item(_ id: String, provider: String = "context") -> QueueItem {
-    QueueItem(uri: "spotify:track:\(id)", provider: provider)
+    QueueItem(uri: "spotify:track:\(id)", deviceUri: "spotify:track:\(id)", provider: provider)
 }
 
 /// The queue's rows, worked out from what the player last published.
@@ -61,10 +61,21 @@ struct QueueEntriesTests {
         #expect(queue.currentTrack?.uid == nil)
     }
 
+    /// The store is asked with the saved id, and the device with the uri it listed.
+    @Test func `a click on a substituted row names the device's uri`() {
+        let next = QueueItem(uri: "spotify:track:saved", deviceUri: "spotify:track:substitute", provider: "context")
+        let queue = Queue(QueueState(contextUri: "", currentTrack: item("playing"), nextTracks: [next, item("plain")], previousTracks: []))
+        let rows = queue.nextRows(in: ["saved": track(id: "saved"), "plain": track(id: "plain")])
+
+        #expect(rows.map(\.track.id) == ["saved", "plain"])
+        let uris = rows.map { if case let .next(_, uri, _) = $0.row { uri } else { "" } }
+        #expect(uris == ["spotify:track:substitute", "spotify:track:plain"])
+    }
+
     /// The cluster can name things this app has no row for, and a queue is not a reason to
     /// invent one.
     @Test func `items that are not tracks are dropped`() {
-        let episode = QueueItem(uri: "spotify:episode:e1", provider: "context")
+        let episode = QueueItem(uri: "spotify:episode:e1", deviceUri: "spotify:episode:e1", provider: "context")
         let queue = Queue(QueueState(
             contextUri: "",
             currentTrack: item("playing"),
@@ -184,10 +195,9 @@ extension QueueHydrationTests {
 
 /// Which row of a list is drawn as playing.
 ///
-/// A list can legitimately hold the same recording twice — an album with a reprise, a playlist
-/// a track was added to twice, or two catalogue entries that relink to one market id. Deciding
-/// by uri lights up all of them, which is what drew two rows of an 11-track queue green while
-/// only one of them advanced.
+/// A list can legitimately hold the same recording twice, as a playlist a track was added to
+/// twice. Deciding by uri lights up all of them, which is what drew two rows of an 11-track
+/// queue green while only one of them advanced.
 @MainActor
 struct CurrentRowIdentityTests {
     private let rows = ["street", "away", "street"].enumerated().map { index, id in

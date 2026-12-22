@@ -61,7 +61,7 @@ struct PlayerModelTests {
 
     private static let queue = QueueState(
         contextUri: "spotify:album:a",
-        currentTrack: QueueItem(uri: "spotify:track:a", provider: "context"),
+        currentTrack: QueueItem(uri: "spotify:track:a", deviceUri: "spotify:track:a", provider: "context"),
         nextTracks: [],
         previousTracks: [],
     )

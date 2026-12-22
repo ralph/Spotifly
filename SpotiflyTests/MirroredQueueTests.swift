@@ -79,6 +79,28 @@ struct MirroredQueueTests {
         #expect(LibrespotClient.mirroredQueue(of: state).previousTracks.map(\.uri) == uris("t1"))
     }
 
+    /// A row as the cluster named it on 2026-12-22, playing "Food In The Belly" by its saved id,
+    /// whose songs play in Germany through another edition's.
+    private func row(playing uri: String, requested: String) -> ProvidedTrack {
+        var track = ProvidedTrack(uri: uri)
+        track.metadata = ["requested_uri": requested]
+        return track
+    }
+
+    /// Soloist names the substitute for the current track only, the web player for every row.
+    @Test func `a substituted track goes by the id its context names`() {
+        var state = PlayerState()
+        state.contextUri = "spotify:album:0Pp0Rf05GuUQfeksQnVV0G"
+        state.track = row(playing: "spotify:track:7FcObTmCbQYyC8qzlTL2SE", requested: "spotify:track:459GknUJgpky3io0y482bi")
+        state.nextTracks = [row(playing: "spotify:track:56kvKKzQ0PL4EFmU2oo2D3", requested: "spotify:track:2hXgZdNNnIOOfXmWDzF05n")]
+        let queue = LibrespotClient.mirroredQueue(of: state)
+
+        #expect(queue.currentTrack?.uri == "spotify:track:459GknUJgpky3io0y482bi")
+        #expect(queue.currentTrack?.deviceUri == "spotify:track:7FcObTmCbQYyC8qzlTL2SE")
+        #expect(queue.nextTracks.map(\.uri) == ["spotify:track:2hXgZdNNnIOOfXmWDzF05n"])
+        #expect(queue.nextTracks.map(\.deviceUri) == ["spotify:track:56kvKKzQ0PL4EFmU2oo2D3"])
+    }
+
     @Test func `the queue carries the name the cluster gives its context`() {
         var state = album(repeating: false)
         state.contextMetadata = ["context_description": "Not Bad for New Jersey"]

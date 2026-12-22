@@ -219,6 +219,17 @@ public nonisolated struct ProvidedTrack: Sendable {
         self.provider = provider
     }
 
+    /// The track the row was asked for by: the id a list, the library or a context holds, which
+    /// is the one the app goes by.
+    ///
+    /// `uri` can name another recording, the one that plays in its place where the first is not
+    /// available in the account's country, and the device then keeps the first in `metadata`.
+    /// Soloist does so for the current track, the web player for every row (measured
+    /// 2026-12-22, `plans/open/track-identity-across-spotify-systems.md`).
+    var requestedUri: String {
+        metadata["requested_uri"] ?? uri
+    }
+
     /// Whether the sending device leaves the row out of the queue it shows: a delimiter, or a
     /// row the context will not play. Kept in `metadata`, as `"hidden": "true"`.
     public var isHidden: Bool {

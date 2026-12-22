@@ -413,8 +413,7 @@ enum TrackProvider: String, Codable {
 /// playlist renamed after the search shows that way here too. The entities themselves are
 /// upserted when the search answers.
 ///
-/// Each list is deduplicated: relinking can give two track results one market id (`AGENTS.md`,
-/// "Track identity is the market id"), and the page keys its rows by id.
+/// Each list is deduplicated, because the page keys its rows by id.
 struct SearchResults: Encodable {
     /// Which run of the search these are: a page loaded for an earlier run of the same query
     /// does not continue a later one's offsets.
@@ -475,11 +474,9 @@ struct SearchResults: Encodable {
 extension Sequence where Element: Hashable {
     /// First occurrence of each element, in order.
     ///
-    /// Needed in more places than it looks, because relinking is **many-to-one**: several
-    /// saved recordings can share one market id, which is the id the app keys tracks by
-    /// (`AGENTS.md`, "Track identity is the market id"). So a library page can name the same
-    /// track twice, a queue can hold one track more than once, and every collection built
-    /// from track ids has to survive that.
+    /// Needed in more places than it looks: a playlist or a queue can hold one track more than
+    /// once, a library page read after a save repeats a row of the page before, and every
+    /// collection built from track ids has to survive that.
     nonisolated func uniqued() -> [Element] {
         var seen = Set<Element>()
         return filter { seen.insert($0).inserted }
@@ -586,7 +583,7 @@ struct PaginationState: Encodable {
     /// page. The client APIs report a `totalCount` instead and leave the arithmetic here, so the
     /// offset advances by **how many entries came back**, not by how many the caller could use.
     /// Those differ: a page of the library can hold folders, and a page of saved tracks can name
-    /// the same relinked recording twice. Advancing by the usable count would re-request the
+    /// one the list already has. Advancing by the usable count would re-request the
     /// difference on every page and never reach the end.
     ///
     /// `receivedCount == 0` ends the list whatever `total` claims — otherwise a total that

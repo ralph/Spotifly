@@ -141,8 +141,8 @@ final class TrackService {
     /// does, ends it, and the failure stays on `favoritesPagination`.
     func loadAllFavorites() async {
         while store.favoritesPagination.hasMore, !Task.isCancelled {
-            // By offset, not by the ids kept: a page of tracks already listed, as relinking
-            // makes, adds no id and still moves the list on.
+            // By offset, not by the ids kept: a page of tracks already listed adds
+            // no id and still moves the list on.
             let before = store.favoritesPagination.nextOffset
             try? await loadFavorites()
             guard store.favoritesPagination.nextOffset != before else { return }
@@ -153,10 +153,9 @@ final class TrackService {
 
     /// Toggle favorite status for a track (optimistic update).
     ///
-    /// The write goes out with the id the store holds, which is the id its source named: the
-    /// market id from search, the row's own id from Liked Songs and playlists. Spotify's docs warn that a relinked substitute "will likely return
-    /// an error" for saves; measured on 2026-08-13, it does not, and the collection service
-    /// echoes the change back under that same id. See `AGENTS.md`.
+    /// The write goes out with the id the store holds, which is the id its source named, and
+    /// Spotify takes it literally: a search result that plays in place of a saved song is a
+    /// second entry. See `AGENTS.md`, "Track identity is the saved id".
     func toggleFavorite(trackId: String) async throws {
         let wasOriginallyFavorite = store.isFavorite(trackId)
 

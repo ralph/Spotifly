@@ -16,7 +16,11 @@ import Foundation
 /// A row of the player's queue: its track, where it comes from, and its uid. Names, artwork and
 /// durations come from the store, which hydrates them by track id.
 nonisolated struct QueueItem: Equatable {
+    /// The track as its context names it (`ProvidedTrack.requestedUri`), which the store knows.
     let uri: String
+    /// The uri the device lists the row under, which a jump to the row names. It can be another
+    /// recording's than `uri`.
+    let deviceUri: String
     /// Track provider: "context", "queue", "autoplay", or "unavailable"
     let provider: String
     /// The row's uid, as the cluster names it, which a jump to it names. A row with none goes
@@ -44,6 +48,8 @@ nonisolated struct QueueState: Equatable {
 /// Playback state as the cluster reports it, for whichever device plays.
 nonisolated struct PlaybackState: Equatable {
     let isPlaying: Bool
+    /// The track as its context names it, not the recording that plays in its place; see
+    /// `ProvidedTrack.requestedUri`.
     let trackUri: String
     let positionMs: Int64
     let durationMs: Int64

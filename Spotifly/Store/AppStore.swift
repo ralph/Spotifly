@@ -305,7 +305,7 @@ final class AppStore {
     /// predecessor, and the cancelled run must not clear the state its replacement just set.
     /// Second, `advance` is given the number of **entries the page held**, which `load` returns,
     /// not the number the caller could use — a page of the playlists skips folder rows, and a page
-    /// of saved tracks can name the same relinked recording twice, so advancing by the usable
+    /// of saved tracks can name one the list already has, so advancing by the usable
     /// count would re-request the difference forever.
     ///
     /// `load` writes the entities itself, because only it knows what kind they are, and it checks
@@ -382,7 +382,7 @@ final class AppStore {
     ///
     /// One row per track is not cosmetic: `favoriteTracks` feeds a SwiftUI `ForEach` keyed by
     /// `Track.id`, and duplicate ids there are undefined behaviour rather than a duplicate row.
-    /// Relinking makes them arrive — see `uniqued()`.
+    /// See `uniqued()` for how they arrive.
     ///
     /// A knock-on worth knowing: the list can be shorter than the `total` Spotify reports,
     /// because that counts saved entries and this counts tracks. Pagination is unaffected —
@@ -394,7 +394,7 @@ final class AppStore {
     }
 
     /// Append saved track IDs for Favorites pagination. Deduplicated across the whole list
-    /// rather than per page, so two pages can each name the same relinked recording.
+    /// rather than per page, so two pages can each name the same track.
     func appendSavedTrackIds(_ ids: [String], addedAt: [String: Date] = [:]) {
         savedTrackIds = (savedTrackIds + ids).uniqued()
         // A track a later page names again keeps its earlier addition, as within a page.
