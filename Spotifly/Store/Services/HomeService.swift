@@ -24,6 +24,9 @@ final class HomeService {
     private let spclientAPI: SpclientAPI
     /// The playlists among them, with their owners' names and mosaics.
     private let playlistService: PlaylistService
+    /// The listener's own Web API app, when they set one up; the top tracks and artists then
+    /// come from there.
+    private let webAPI: () -> WebAPIClient?
 
     /// In-flight load. Stored so concurrent callers await the same one, and — because it is an
     /// unstructured Task — so the load survives cancellation of the caller's `.task`. Mirrors
@@ -57,7 +60,9 @@ final class HomeService {
         partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
         playlistService: PlaylistService? = nil,
+        webAPI: @escaping () -> WebAPIClient? = { WebAPIAccount.shared.isSetUp ? .account : nil },
     ) {
+        self.webAPI = webAPI
         self.store = store
         self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
@@ -121,10 +126,8 @@ final class HomeService {
 
         do {
             try await topContentRequests.run(range.rawValue) {
-                let response = try await self.partnerAPI.topContent(range: range, limit: Self.topContentLimit)
+                let (tracks, artists) = try await self.topContent(range: range)
                 try Task.checkCancellation()
-                let tracks = response.tracks
-                let artists = response.artists
                 // Only the tracks the store has not got: these name no playability, and would
                 // mark a track an album or playlist knows to be unplayable playable again.
                 self.store.upsertTracks(tracks.filter { self.store.tracks[$0.id] == nil })
@@ -137,6 +140,21 @@ final class HomeService {
         } catch {
             debugLog("HomeService", "Top content \(range.rawValue) failed: \(error)")
         }
+    }
+
+    /// From the listener's own Web API app when they set one up, from pathfinder otherwise.
+    private func topContent(range: TopContentRange) async throws -> ([Track], [Artist]) {
+        guard let client = webAPI() else {
+            let response = try await partnerAPI.topContent(range: range, limit: Self.topContentLimit)
+            return (response.tracks, response.artists)
+        }
+        async let tracks = client.topTracks(range: range, limit: Self.topContentLimit)
+        async let artists = client.topArtists(range: range, limit: Self.topContentLimit)
+        let (trackPage, artistPage) = try await (tracks, artists)
+        return (
+            (trackPage.items ?? []).compactMap { $0.flatMap(Track.init(webAPI:)) },
+            (artistPage.items ?? []).compactMap { $0.flatMap(Artist.init(webAPI:)) },
+        )
     }
 
     private func performLoad() async {
