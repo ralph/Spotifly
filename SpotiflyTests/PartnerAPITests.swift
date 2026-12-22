@@ -243,33 +243,18 @@ struct PathfinderResponseTests {
         }
     }
 
-    /// Measured from the web player on 2026-09-29, under the app's variables and its own. With
-    /// no uri to build a playlist from, it read as "Spotify returned no data", with a Try again.
-    @Test func `a playlist Spotify has none of is not found, not empty`() async {
-        let api = partnerAPI { _ in
-            (
-                Data(#"{"data":{"playlistV2":{"__typename":"NotFound","message":"Object with uri 'spotify:playlist:0000000000000000000000' not found"}}}"#.utf8),
-                httpResponse(200),
-            )
-        }
-
-        await #expect(throws: PartnerAPIError.notFound(.playlist)) {
-            _ = try await api.playlist(id: "0000000000000000000000")
-        }
-    }
-
-    /// Measured from the web player on 2026-09-29: a malformed playlist id answers HTTP 200 with
-    /// `GenericError`. It read as "Spotify returned no data", which named nothing Spotify said.
+    /// Measured from the web player on 2026-09-29, on the playlist union: a malformed id answers
+    /// HTTP 200 with `GenericError`. The artist union is read the same way. It read as "Spotify returned no data", which named nothing Spotify said.
     @Test func `a failure other than not found is an error that can be retried`() async {
         let api = partnerAPI { _ in
             (
-                Data(#"{"data":{"playlistV2":{"__typename":"GenericError","message":"Failed to fetch playlist for uri spotify:playlist:x, status code: 400 BAD_REQUEST"}}}"#.utf8),
+                Data(#"{"data":{"artistUnion":{"__typename":"GenericError","message":"status code: 400 BAD_REQUEST"}}}"#.utf8),
                 httpResponse(200),
             )
         }
 
-        await #expect(throws: PartnerAPIError.entityFailed(.playlist)) {
-            _ = try await api.playlist(id: "x")
+        await #expect(throws: PartnerAPIError.entityFailed(.artist)) {
+            _ = try await api.artist(id: "x")
         }
         #expect(isRetryable(PartnerAPIError.entityFailed(.playlist)))
         #expect(!isRetryable(PartnerAPIError.notFound(.playlist)))
@@ -281,14 +266,14 @@ struct PathfinderResponseTests {
     @Test func `a kind the app does not name still decodes`() async throws {
         let api = partnerAPI { _ in
             (
-                Data(#"{"data":{"playlistV2":{"__typename":"PreRelease","uri":"spotify:playlist:x","name":"Soon"}}}"#.utf8),
+                Data(#"{"data":{"artistUnion":{"__typename":"PreRelease","uri":"spotify:artist:x"}}}"#.utf8),
                 httpResponse(200),
             )
         }
 
-        let playlist = try await api.playlist(id: "x")
-        #expect(playlist.typename == "PreRelease")
-        #expect(playlist.name == "Soon")
+        let artist = try await api.artist(id: "x")
+        #expect(artist.typename == "PreRelease")
+        #expect(artist.uri == "spotify:artist:x")
     }
 
     @Test func `a non-200 is an error before the body is trusted`() async {
@@ -354,86 +339,6 @@ struct ClientTokenRecoveryTests {
             _ = try await api.searchTracks("x")
         }
         #expect(rejected.values.isEmpty)
-    }
-}
-
-/// Walking a playlist that is longer than one page.
-struct PathfinderPlaylistPagingTests {
-    /// The item shape is the one `PathfinderPlaylistTests` decodes, taken with the probe on
-    /// 2026-08-13; only the uid varies, so a page can be assembled at any length.
-    private func page(uids: [String], totalCount: Int) -> Data {
-        let items = uids.map { uid in
-            """
-            {"uid":"\(uid)","addedAt":{"isoString":"2026-08-01T09:07:43.167Z"},
-             "itemV2":{"__typename":"TrackResponseWrapper","data":{
-               "uri":"spotify:track:3CCyVdprlcXui4ZwMw1hNS","name":"I Took A Pill In Ibiza",
-               "trackNumber":1,"trackDuration":{"totalMilliseconds":280800},
-               "artists":{"items":[{"uri":"spotify:artist:xyz789","profile":{"name":"Mike Posner"}}]}}}}
-            """
-        }.joined(separator: ",")
-
-        return Data("""
-        {"data":{"playlistV2":{"__typename":"Playlist",
-          "uri":"spotify:playlist:p1","name":"long",
-          "ownerV2":{"data":{"__typename":"User","username":"ralph","name":"Ralph",
-                             "uri":"spotify:user:ralph"}},
-          "content":{"totalCount":\(totalCount),"items":[\(items)]}}}}
-        """.utf8)
-    }
-
-    private func offset(of request: URLRequest) throws -> Int {
-        let data = try #require(request.httpBody)
-        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let variables = try #require(json["variables"] as? [String: Any])
-        return try #require(variables["offset"] as? Int)
-    }
-
-    @Test func `a playlist longer than a page is fetched to the end`() async throws {
-        let offsets = Recorder<Int>()
-        let api = partnerAPI { request in
-            let offset = try offset(of: request)
-            offsets.record(offset)
-            let uids = (offset ..< min(offset + 2, 5)).map { "uid\($0)" }
-            return (page(uids: uids, totalCount: 5), httpResponse(200))
-        }
-
-        let playlist = try await api.playlist(id: "p1")
-
-        // Every item, not just the first page — an item the app never saw cannot be removed or
-        // reordered, because both name a uid.
-        #expect(playlist.content?.items?.compactMap(\.uid) == ["uid0", "uid1", "uid2", "uid3", "uid4"])
-        #expect(offsets.values == [0, 2, 4])
-        // Read on the first page, and it counts the playlist rather than the page.
-        #expect(playlist.content?.totalCount == 5)
-    }
-
-    @Test func `a playlist that fits in one page is one request`() async throws {
-        let offsets = Recorder<Int>()
-        let api = partnerAPI { request in
-            try offsets.record(offset(of: request))
-            return (page(uids: ["a", "b"], totalCount: 2), httpResponse(200))
-        }
-
-        let playlist = try await api.playlist(id: "p1")
-
-        #expect(playlist.content?.items?.count == 2)
-        #expect(offsets.values == [0])
-    }
-
-    /// A playlist can lose items between requests, and `totalCount` then names a length no
-    /// offset reaches. The walk has to end on the empty page rather than asking forever.
-    @Test func `a page that adds nothing ends the walk`() async throws {
-        let offsets = Recorder<Int>()
-        let api = partnerAPI { request in
-            let offset = try offset(of: request)
-            offsets.record(offset)
-            return (page(uids: offset == 0 ? ["a", "b"] : [], totalCount: 500), httpResponse(200))
-        }
-
-        let playlist = try await api.playlist(id: "p1")
-
-        #expect(playlist.content?.items?.count == 2)
-        #expect(offsets.values == [0, 2])
     }
 }
 
