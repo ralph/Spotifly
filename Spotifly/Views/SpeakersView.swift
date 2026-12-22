@@ -83,7 +83,9 @@ private struct OutputSection: View {
                 ),
             ) {
                 Group {
-                    if let system = outputs.systemOutputName {
+                    // Unnamed while exclusive: macOS makes another device the system output for as
+                    // long as Soloist holds this one, and its name would be the wrong one.
+                    if let system = outputs.systemOutputName, !engine.isOutputExclusive {
                         Text("speakers.output.system \(system)")
                     } else {
                         Text("speakers.output.system_unnamed")
@@ -94,6 +96,13 @@ private struct OutputSection: View {
                 ForEach(outputs.devices) { device in
                     Text(verbatim: device.name).tag(String?.some(device.uid))
                 }
+            }
+            Toggle(isOn: Binding(
+                get: { engine.isOutputExclusive },
+                set: { isExclusive in Task { await engine.setOutputExclusive(isExclusive) } },
+            )) {
+                Text("speakers.exclusive")
+                Text("speakers.exclusive_hint")
             }
         } header: {
             Text("speakers.output_on_this_mac")

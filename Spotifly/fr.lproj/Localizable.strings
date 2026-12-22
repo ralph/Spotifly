@@ -356,6 +356,8 @@
 "speakers.output" = "Sortie";
 "speakers.output.system %@" = "Sortie du système (%@)";
 "speakers.output.system_unnamed" = "Sortie du système";
+"speakers.exclusive" = "Sortie exclusive";
+"speakers.exclusive_hint" = "Pendant que Spotifly joue, aucune autre app ne peut utiliser cet appareil. macOS les dirige vers un autre.";
 "speakers.output_hint" = "Seul Spotifly joue sur l’appareil choisi. Le reste du Mac garde la sortie du système.";
 "soloist.error.download %lld" = "Le serveur de téléchargement de Spotify a répondu %lld.";
 "soloist.error.unpack" = "Soloist n'a pas pu être décompressé ni lancé.";
