@@ -355,6 +355,7 @@
 "soloist.error.unpack" = "Soloist could not be unpacked or started.";
 "soloist.error.signature" = "The download is not signed by Spotify, so it was not run.";
 "soloist.error.expired" = "Spotify's Soloist build has expired. Try again later.";
+"soloist.error.key_not_saved" = "Soloist did not take the key. Enter it again.";
 "soloist.error.no_key" = "Enter your Soloist key.";
 "soloist.error.keeps_stopping" = "Soloist keeps stopping. Check the key, and enter it again.";
 

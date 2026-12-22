@@ -355,6 +355,7 @@
 "soloist.error.unpack" = "Soloist n'a pas pu être décompressé ni lancé.";
 "soloist.error.signature" = "Le téléchargement n'est pas signé par Spotify ; il n'a pas été lancé.";
 "soloist.error.expired" = "La version de Soloist de Spotify a expiré. Réessayez plus tard.";
+"soloist.error.key_not_saved" = "Soloist n’a pas accepté la clé. Saisissez-la à nouveau.";
 "soloist.error.no_key" = "Saisissez votre clé Soloist.";
 "soloist.error.keeps_stopping" = "Soloist s'arrête sans cesse. Vérifiez la clé, puis saisissez-la à nouveau.";
 

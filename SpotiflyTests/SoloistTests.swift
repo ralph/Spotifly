@@ -54,6 +54,16 @@ struct SoloistBuildTests {
         #expect(isUsable("10.0.0.1"))
     }
 
+    /// How the key reaches Soloist: on standard input, not among the arguments.
+    @Test func `a program run gets its input and says how it ended`() async throws {
+        let echoed = try await SoloistInstaller.run(URL(filePath: "/bin/cat"), [], input: "a key\n")
+        #expect(echoed.status == 0)
+        #expect(echoed.output == "a key\n")
+
+        let failed = try await SoloistInstaller.run(URL(filePath: "/usr/bin/false"), [], input: "a key\n")
+        #expect(failed.status == 1)
+    }
+
     @Test func `a binary not signed by Spotify is not run`() async {
         #expect(await !SoloistInstaller.isSpotifys(URL(filePath: "/bin/ls")))
         #expect(await !SoloistInstaller.isSpotifys(URL(filePath: "/nonexistent/soloist")))

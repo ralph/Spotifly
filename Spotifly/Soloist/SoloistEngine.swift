@@ -150,6 +150,7 @@ final class SoloistEngine {
             if Self.isGone(outputDevice, from: AudioOutputs.shared.devices) {
                 forgetOutputDevice()
             }
+            try await hand(key, to: executable)
             try launch(executable, key: key)
             try await connectSocket()
         } catch {
@@ -177,16 +178,24 @@ final class SoloistEngine {
 
     // MARK: - The process
 
+    /// Gives Soloist the key on standard input, which it keeps scrambled in its data directory.
+    /// As an argument, `ps` would show it to every local user. At every start, since the keychain's
+    /// key is the one that counts, and a logout deletes the directory.
+    private func hand(_ key: String, to executable: URL) async throws {
+        let saved = try await SoloistInstaller.run(
+            executable, ["setup-api-key", "-D", Self.data.path], input: key + "\n",
+        )
+        guard saved.status == 0 else { throw SoloistInstaller.Failure.keyNotSaved }
+    }
+
     private func launch(_ executable: URL, key: String) throws {
         try? FileManager.default.removeItem(at: Self.data.appending(path: "ws.port"))
 
         let process = Process()
         process.executableURL = executable
-        // The key can only be passed as an argument (soloist#12): `ps` shows it to local users.
         // No volume: Soloist starts at its own default, 40, and keeps its own after that.
         process.arguments = [
             "-n", Self.deviceName,
-            "-k", key,
             "-D", Self.data.path,
             "-C", Self.root.appending(path: "cache").path,
             "-z", "512",
@@ -253,12 +262,17 @@ final class SoloistEngine {
         playsOnWhenReady = false
         guard let process else { return }
         self.process = nil
-        process.terminate()
-        for _ in 0 ..< 20 where process.isRunning {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        if process.isRunning {
-            kill(process.processIdentifier, SIGKILL)
+        await Self.end(process.processIdentifier)
+    }
+
+    /// Ends a Soloist and waits until it is gone: it locks the data directory until then, and
+    /// `setup-api-key` fails on a locked one.
+    private static func end(_ pid: Int32) async {
+        for signal in [SIGTERM, SIGKILL] {
+            guard kill(pid, signal) == 0 else { return }
+            for _ in 0 ..< 20 where kill(pid, 0) == 0 {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
         }
     }
 
@@ -348,8 +362,7 @@ final class SoloistEngine {
         guard length > 0, String(decoding: path.prefix(Int(length)), as: UTF8.self).hasPrefix(Self.root.path)
         else { return }
         debugLog("Soloist", "Stopping leftover pid \(pid)")
-        kill(pid, SIGTERM)
-        try? await Task.sleep(for: .milliseconds(500))
+        await Self.end(pid)
     }
 
     // MARK: - The socket

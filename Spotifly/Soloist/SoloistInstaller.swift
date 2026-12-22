@@ -51,6 +51,7 @@ nonisolated enum SoloistInstaller {
         case notSpotifys
         case unreadableVersion
         case expired
+        case keyNotSaved
 
         var errorDescription: String? {
             switch self {
@@ -62,6 +63,8 @@ nonisolated enum SoloistInstaller {
                 String(localized: "soloist.error.signature")
             case .unreadableVersion, .expired:
                 String(localized: "soloist.error.expired")
+            case .keyNotSaved:
+                String(localized: "soloist.error.key_not_saved")
             }
         }
     }
@@ -162,11 +165,17 @@ nonisolated enum SoloistInstaller {
         return SecStaticCodeCheckValidity(code, flags, required) == errSecSuccess
     }
 
-    /// Runs a program to its end and returns its exit status and standard output.
-    static func run(_ executable: URL, _ arguments: [String]) async throws -> (status: Int32, output: String) {
+    /// Runs a program to its end, with `input` on its standard input, and returns its exit status
+    /// and standard output. The input is a line or two: it is written before the program starts,
+    /// into the pipe's buffer.
+    static func run(_ executable: URL, _ arguments: [String], input: String = "") async throws -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
+        let stdin = Pipe()
+        try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+        try stdin.fileHandleForWriting.close()
+        process.standardInput = stdin
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
