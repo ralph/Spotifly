@@ -102,11 +102,12 @@ final class ArtistService {
         guard let artist = Artist(spclient: metadata, id: artistId) else {
             throw PartnerAPIError.emptyPayload
         }
-        let releases = try await spclientAPI.albumEntities(ids: metadata.releaseIds)
+        let releaseIds = metadata.releaseIds
+        let releases = try await spclientAPI.albumEntities(ids: releaseIds)
         try Task.checkCancellation()
 
         // Newest first, as the web player lists them. The dates sort as text, being ISO.
-        let albums = metadata.releaseIds.compactMap { releases[$0] }
+        let albums = releaseIds.compactMap { releases[$0] }
             .sorted { ($0.releaseDate ?? "") > ($1.releaseDate ?? "") }
         store.upsertArtist(artist)
         store.upsertAlbums(albums)

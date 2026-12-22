@@ -22,9 +22,8 @@ import Foundation
 /// `open.spotifycdn.com/cdn/build/web-player/web-player.4644e692.js` (the searches:
 /// `xpui-routes-search.91186a55.js`), where each operation is constructed as
 /// `new n.l(name, "query", sha256Hash, null)` — grep that shape for the operation name. The
-/// exceptions are `queryArtistDiscographyAll` and `userTopContent`, which no loaded script names
-/// in that shape; their hashes were read off the requests the web player sends when an artist's
-/// discography and the listener's profile open. The first values came from libspot
+/// exception is `userTopContent`, which no loaded script names in that shape; its hash was read
+/// off the request the web player sends when the listener's profile opens. The first values came from libspot
 /// (`pathfinder/pfrequest/operations.go`) and `libspot-probe/harvest-hashes.sh`.
 ///
 /// A harvested hash is a *candidate* until the service answers it, and a retired one is not
