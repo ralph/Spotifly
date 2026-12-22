@@ -227,8 +227,7 @@ public nonisolated struct ProvidedTrack: Sendable {
     /// Soloist does so for the current track, the web player for every row (measured
     /// 2026-12-22, `plans/open/track-identity-across-spotify-systems.md`).
     var requestedUri: String {
-        guard let requested = metadata["requested_uri"], SpotifyURI.id(from: requested, kind: "track") != nil else { return uri }
-        return requested
+        metadata["requested_uri"] ?? uri
     }
 
     /// Whether the sending device leaves the row out of the queue it shows: a delimiter, or a

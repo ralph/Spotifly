@@ -18,14 +18,14 @@ import Foundation
 nonisolated struct QueueItem: Equatable {
     /// The track as its context names it (`ProvidedTrack.requestedUri`), which the store knows.
     let uri: String
+    /// The uri the device lists the row under, which a jump to the row names. It can be another
+    /// recording's than `uri`.
+    let deviceUri: String
     /// Track provider: "context", "queue", "autoplay", or "unavailable"
     let provider: String
     /// The row's uid, as the cluster names it, which a jump to it names. A row with none goes
     /// by its position and its track.
     var uid: String?
-    /// What the device lists the row under, where that is another recording than `uri`'s: a jump
-    /// to the row names it back.
-    var deviceUri: String?
 }
 
 /// The queue around the current track, and the context it plays from.

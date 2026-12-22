@@ -48,14 +48,14 @@ liked songs had one. The known pair is Xavier Rudd, "The Letter": saved
 
 **The rule: the app keys everything on the id the list, the library or the context names, and
 never swaps it for another.** Store keys, favorites, queue, playback and writes all use it.
-Every system that lists tracks names the saved id: the Web API, spclient and the queue. All
-measured on 2026-12-22; `plans/open/track-identity-across-spotify-systems.md` has the tables.
+Lists and the library name the saved id, on the Web API and on spclient. A substitute turns up in
+two places, the Connect cluster and search with the top tracks. All measured on 2026-12-22;
+`plans/open/track-identity-across-spotify-systems.md` has the tables.
 
-**The one exception is what is playing.** In the Connect cluster `uri` can be the substitute:
-for the current track when Soloist plays, for every row when the web player does. The saved id
-is beside it, in `metadata.requested_uri`. Read a cluster's track through
-`ProvidedTrack.requestedUri`, not `uri`. The raw uri is kept only as `QueueItem.deviceUri`, for
-a skip to that row.
+**In the Connect cluster** `uri` can be the substitute: for the current track when Soloist
+plays, for every row when the web player does. The saved id is beside it, in
+`metadata.requested_uri`. Read a cluster's track through `ProvidedTrack.requestedUri`, not
+`uri`. The raw uri is kept only as `QueueItem.deviceUri`, for a skip to that row.
 
 **Reads and writes are literal.** Asked about the substitute, the library answers "not saved"
 for a song saved under its other id. Saving the substitute makes a second entry, and removing
@@ -84,10 +84,6 @@ library page read after a save repeats a row of the page before. `AppStore` dedu
   `PartnerAPI/SpclientEntities.swift` and `WebAPI/WebAPIEntities.swift`, one per response shape,
   rather than field by field. A hand-written conversion is how `/search` once came to disagree
   with everything around it while looking reasonable.
-
-This replaces the rule "the market id", which held from August to December 2026. It rested on
-two readings that did not hold: that pathfinder returns the market recording everywhere, and
-that Spotify resolves a substitute on write.
 
 ## State Management Architecture
 

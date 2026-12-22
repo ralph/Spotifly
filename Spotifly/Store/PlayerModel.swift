@@ -130,12 +130,11 @@ final class PlayerModel {
 /// artwork, and where it comes from.
 struct QueueEntry {
     let trackId: String
+    /// See `QueueItem.deviceUri`.
+    let deviceUri: String
     let provider: TrackProvider
     /// The row's uid, where the cluster gives it one.
     let uid: String?
-    /// The uri the device lists the row under, where it is not `trackId`'s; see
-    /// `QueueItem.deviceUri`.
-    let deviceUri: String?
 }
 
 /// The player's queue as rows of track ids. See `PlayerModel.queueEntries`.
@@ -165,7 +164,7 @@ struct Queue {
     func nextRows(in tracks: [String: Track]) -> [(entry: QueueEntry, track: Track, row: PlaybackViewModel.QueueRow)] {
         nextTracks.enumerated().compactMap { index, entry in
             tracks[entry.trackId].map { track in
-                (entry, track, .next(index: index, trackUri: entry.deviceUri ?? track.uri, uid: entry.uid))
+                (entry, track, .next(index: index, trackUri: entry.deviceUri, uid: entry.uid))
             }
         }
     }
@@ -177,7 +176,7 @@ struct Queue {
 
     private static func entry(from item: QueueItem) -> QueueEntry? {
         guard let trackId = SpotifyURI.trackId(from: item.uri) else { return nil }
-        return QueueEntry(trackId: trackId, provider: TrackProvider(from: item.provider), uid: item.uid, deviceUri: item.deviceUri)
+        return QueueEntry(trackId: trackId, deviceUri: item.deviceUri, provider: TrackProvider(from: item.provider), uid: item.uid)
     }
 }
 

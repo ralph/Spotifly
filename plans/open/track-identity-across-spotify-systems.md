@@ -14,10 +14,11 @@ another id. Below, **saved id** is the id a playlist, an album or the library ho
 **substitute** is the one that plays. In Ralph's library 108 of 325 liked songs have a
 substitute, exactly one each.
 
-Every system that lists or stores tracks uses the saved id: the Web API, spclient, pathfinder,
-and the queue. Only the track that is playing is named by its substitute, and Spotify Connect
-sends the saved id beside it, as `requested_uri`. So the app keys on the saved id, and
-reads `requested_uri` in the one place that needs it.
+Lists and the library name the saved id, on the Web API, spclient and pathfinder. A substitute
+turns up in two places. Search and the top tracks can name one. And Spotify Connect names one for
+the track that plays, or for every row while the web player plays, with the saved id beside it as
+`requested_uri`. So the app keys on the saved id, and reads `requested_uri` where the cluster
+enters.
 
 ## Problem
 
@@ -215,7 +216,7 @@ fits the rule: each table and list keeps the id its source named, and those are 
   from the row (`deviceUri`), since the store's track would send the web player a uri it did not
   list. Whether it would accept one is not measured.
 - `PlaybackState.trackUri` becomes the saved uri. Nothing needs the raw one there.
-- `requested_uri` is used only when it names a track; otherwise `uri` stands.
+- A row without `requested_uri` goes by its `uri`.
 
 What follows from it, without a further change:
 
@@ -282,8 +283,7 @@ Step 1, checked on 2026-12-22 in a Debug build with songs that have a substitute
   plays that song. The three before it stay in the queue
 - an earlier row: the command the app now sends plays the row on the web player, and the old one
   did not (see "Playing by the wrong id"). The double-click itself was not made in the app
-- unit tests: a substituted current track, a substituted row, a `requested_uri` that names no
-  track, and a click on a substituted row
+- unit tests: a substituted current track and row, and a click on a substituted row
 
 Not checked: the marked row on an album and a playlist page, "add to playlist" from the bar, and
 taking a heart out and putting it back.

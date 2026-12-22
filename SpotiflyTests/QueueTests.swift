@@ -12,7 +12,7 @@ import Testing
 
 @MainActor
 private func item(_ id: String, provider: String = "context") -> QueueItem {
-    QueueItem(uri: "spotify:track:\(id)", provider: provider)
+    QueueItem(uri: "spotify:track:\(id)", deviceUri: "spotify:track:\(id)", provider: provider)
 }
 
 /// The queue's rows, worked out from what the player last published.
@@ -63,8 +63,7 @@ struct QueueEntriesTests {
 
     /// The store is asked with the saved id, and the device with the uri it listed.
     @Test func `a click on a substituted row names the device's uri`() {
-        var next = item("saved")
-        next.deviceUri = "spotify:track:substitute"
+        let next = QueueItem(uri: "spotify:track:saved", deviceUri: "spotify:track:substitute", provider: "context")
         let queue = Queue(QueueState(contextUri: "", currentTrack: item("playing"), nextTracks: [next, item("plain")], previousTracks: []))
         let rows = queue.nextRows(in: ["saved": track(id: "saved"), "plain": track(id: "plain")])
 
@@ -76,7 +75,7 @@ struct QueueEntriesTests {
     /// The cluster can name things this app has no row for, and a queue is not a reason to
     /// invent one.
     @Test func `items that are not tracks are dropped`() {
-        let episode = QueueItem(uri: "spotify:episode:e1", provider: "context")
+        let episode = QueueItem(uri: "spotify:episode:e1", deviceUri: "spotify:episode:e1", provider: "context")
         let queue = Queue(QueueState(
             contextUri: "",
             currentTrack: item("playing"),

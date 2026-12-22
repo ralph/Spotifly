@@ -87,35 +87,18 @@ struct MirroredQueueTests {
         return track
     }
 
-    /// Soloist names the substitute for the current track only; the row after it has one id.
-    @Test func `a substituted current track goes by the id its context names`() {
+    /// Soloist names the substitute for the current track only, the web player for every row.
+    @Test func `a substituted track goes by the id its context names`() {
         var state = PlayerState()
         state.contextUri = "spotify:album:0Pp0Rf05GuUQfeksQnVV0G"
         state.track = row(playing: "spotify:track:7FcObTmCbQYyC8qzlTL2SE", requested: "spotify:track:459GknUJgpky3io0y482bi")
-        state.nextTracks = [row(playing: "spotify:track:2hXgZdNNnIOOfXmWDzF05n", requested: "spotify:track:2hXgZdNNnIOOfXmWDzF05n")]
+        state.nextTracks = [row(playing: "spotify:track:56kvKKzQ0PL4EFmU2oo2D3", requested: "spotify:track:2hXgZdNNnIOOfXmWDzF05n")]
         let queue = LibrespotClient.mirroredQueue(of: state)
 
         #expect(queue.currentTrack?.uri == "spotify:track:459GknUJgpky3io0y482bi")
         #expect(queue.currentTrack?.deviceUri == "spotify:track:7FcObTmCbQYyC8qzlTL2SE")
-        #expect(queue.nextTracks == [QueueItem(uri: "spotify:track:2hXgZdNNnIOOfXmWDzF05n", provider: "context")])
-    }
-
-    /// The web player names a substitute for every row, and a skip to one names it back.
-    @Test func `a substituted row ahead keeps the uri its device listed`() {
-        var state = PlayerState()
-        state.track = row("t1")
-        state.nextTracks = [row(playing: "spotify:track:56kvKKzQ0PL4EFmU2oo2D3", requested: "spotify:track:2hXgZdNNnIOOfXmWDzF05n")]
-        let next = LibrespotClient.mirroredQueue(of: state).nextTracks.first
-
-        #expect(next?.uri == "spotify:track:2hXgZdNNnIOOfXmWDzF05n")
-        #expect(next?.deviceUri == "spotify:track:56kvKKzQ0PL4EFmU2oo2D3")
-    }
-
-    @Test(arguments: ["", "spotify:episode:e1"])
-    func `a requested uri that names no track is not used`(requested: String) {
-        let track = row(playing: "spotify:track:t1", requested: requested)
-
-        #expect(track.requestedUri == "spotify:track:t1")
+        #expect(queue.nextTracks.map(\.uri) == ["spotify:track:2hXgZdNNnIOOfXmWDzF05n"])
+        #expect(queue.nextTracks.map(\.deviceUri) == ["spotify:track:56kvKKzQ0PL4EFmU2oo2D3"])
     }
 
     @Test func `the queue carries the name the cluster gives its context`() {
