@@ -82,8 +82,8 @@ struct SoloistEventTests {
         )
         let active = try event(#"{"type":"device_changed","is_active":true,"device_name":"Spotifly Soloist Test"}"#)
 
-        #expect(waiting == SoloistEvent(loggedIn: false))
-        #expect(active == SoloistEvent(loggedIn: nil))
+        #expect(waiting.loggedIn == false)
+        #expect(active.loggedIn == nil)
     }
 
     /// The `audio_quality` of messages recorded from Soloist 2.1.1.4 on 2026-12-22.
@@ -100,6 +100,17 @@ struct SoloistEventTests {
 
         #expect(state.loggedIn == nil)
         #expect(try #require(state.audioQuality).title == title)
+    }
+
+    /// The combinations `playback_state` had in recordings of 2.1.1.4 on 2026-12-22.
+    @Test(arguments: [
+        ("playing", true, true), ("buffering", true, true), ("paused", true, false),
+        ("playing", false, false), ("buffering", false, false), ("paused", false, false),
+    ])
+    func `Soloist plays only as the active device`(status: String, isActive: Bool, plays: Bool) throws {
+        let state = try event(#"{"type":"playback_state","status":"\#(status)","is_active":\#(isActive)}"#)
+        #expect(state.plays == plays)
+        #expect(try event(#"{"type":"auth_state","logged_in":true,"is_active":\#(isActive)}"#).plays == nil)
     }
 
     /// Only `playback_state` names it, so the messages between two of them leave it.
