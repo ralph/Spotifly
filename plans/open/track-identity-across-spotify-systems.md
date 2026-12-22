@@ -229,12 +229,17 @@ What follows from it, without a further change:
 - a double-click on an earlier queue row names a track the context holds, where it named the
   substitute without an index before, which played an extra track
 
+One thing gets worse: a search result that names the substitute is no longer marked as playing
+while the song plays from a list under its saved id. Before, the search result was marked and the
+list's row was not. Step 2 would close this too.
+
 #### Step 2, optional: the substitute as a field of `Track`
 
 `substituteId: String?` on `Track`, filled from `alternative`. The direction says which is which:
 the key is the saved id, the field is what plays for it. Nil means none, or not known.
 
-It would light the heart on a search result whose saved recording is another one. A third of the
+It would light the heart on a search result whose saved recording is another one, and mark that
+result while the song plays. A third of the
 library (108 of 325) is saved under an id that is not the one that plays. It costs more than the
 field:
 
