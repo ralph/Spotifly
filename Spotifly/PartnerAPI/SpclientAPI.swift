@@ -532,24 +532,48 @@ nonisolated struct SpclientAPI: Sendable {
         try await changePlaylist(id: id, [.moveRow(at: from, to: to)], baseRevision: current.revision)
     }
 
-    /// A playlist's revision and every row.
-    func playlistRows(id: String) async throws -> PlaylistRows {
+    /// A playlist's revision and its rows: every row, or the first `length`.
+    func playlistRows(id: String, length: Int = PlaylistRows.maximum) async throws -> PlaylistRows {
         var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/playlist/\(id)").appending(queryItems: [
             URLQueryItem(name: "decorate", value: "revision"),
             URLQueryItem(name: "from", value: "0"),
-            URLQueryItem(name: "length", value: String(PlaylistRows.maximum)),
+            URLQueryItem(name: "length", value: String(length)),
         ]))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let rows = try await decode(PlaylistRows.self, from: send(request, reading: true))
-        // Every row a playlist can hold is asked for. A partial list would put the wrong song at
-        // an index, which the service refuses anyway.
-        guard rows.contents.truncated != true else {
+        // Where every row a playlist can hold is asked for, a partial list would put the wrong
+        // song at an index, which the service refuses anyway.
+        guard length < PlaylistRows.maximum || rows.contents.truncated != true else {
             throw SpclientError.malformedResponse
         }
         return rows
     }
 
     // MARK: - Library
+
+    /// One page of the account's playlists, `limit` rows from `offset` (`RootlistPage`).
+    func rootlistPage(offset: Int, limit: Int) async throws -> RootlistPage {
+        let username = try await requireUsername()
+        var request = URLRequest(url: Self.baseURL.appending(path: "playlist/v2/user/\(username)/rootlist").appending(queryItems: [
+            URLQueryItem(name: "decorate", value: "revision,attributes,length,owner"),
+            URLQueryItem(name: "from", value: String(offset)),
+            URLQueryItem(name: "length", value: String(limit)),
+        ]))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return try await decode(RootlistPage.self, from: send(request, reading: true))
+    }
+
+    /// A user's display name, from the profile Spotify's own clients show; nil when the
+    /// profile has none.
+    func userName(id: String) async throws -> String? {
+        var request = URLRequest(url: Self.baseURL.appending(path: "user-profile-view/v3/profile/\(id)").appending(queryItems: [
+            URLQueryItem(name: "playlist_limit", value: "0"),
+            URLQueryItem(name: "artist_limit", value: "0"),
+            URLQueryItem(name: "episode_limit", value: "0"),
+        ]))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return try await decode(SpclientProfile.self, from: send(request, reading: true)).name
+    }
 
     /// Which of these tracks, albums and artists are in the library, keyed by id.
     ///

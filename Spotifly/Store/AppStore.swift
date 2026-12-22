@@ -250,6 +250,11 @@ final class AppStore {
             if playlist.ownerId.isEmpty {
                 playlist.ownerId = existing.ownerId
             }
+            // A library row carries no art for a playlist without a cover of its own, which says
+            // nothing about the mosaic an earlier read put together.
+            if playlist.images.variants.isEmpty {
+                playlist.images = existing.images
+            }
             // A summary's missing description says nothing; a full load's says there is none.
             if !playlist.tracksLoaded {
                 playlist.description = playlist.description ?? existing.description

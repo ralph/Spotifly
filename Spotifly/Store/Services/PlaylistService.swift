@@ -62,15 +62,19 @@ final class PlaylistService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.playlistsPagination) { offset in
-                let page = try await self.partnerAPI.libraryPlaylists(offset: offset)
+                let page = try await self.spclientAPI.rootlistPage(offset: offset, limit: Self.libraryPageLimit)
+                let names = await self.ownerNames(for: page.playlists.compactMap(\.details.ownerUsername))
                 // See AlbumService.loadUserAlbums: a superseded run must not write.
                 try Task.checkCancellation()
 
-                // Can be fewer than the page holds. Folders are excluded by asking for the
-                // list flattened (see `PathfinderLibraryVariables`) rather than by being
-                // filtered here, which also brings back the playlists nested inside them.
-                let playlists = page.entities.compactMap { Playlist(pathfinder: $0) }
+                // Can be fewer than the page holds: a folder's start and end are rows of their
+                // own, skipped here, which shows the playlists inside them flat.
+                let playlists = page.playlists.map { id, details in
+                    Playlist(rootlist: details, id: id, ownerName: details.ownerUsername.flatMap { names[$0] })
+                }
                 self.store.upsertPlaylists(playlists)
+
+                self.fillMissingCovers(playlistIds: playlists.map(\.id))
 
                 let playlistIds = playlists.map(\.id)
                 if offset == 0 {
@@ -79,9 +83,62 @@ final class PlaylistService {
                     self.store.appendUserPlaylistIds(playlistIds)
                 }
 
-                return (page.items?.count ?? 0, page.totalCount ?? 0)
+                return (page.received, page.length)
             }
         }
+    }
+
+    /// How many rootlist rows one library page asks for.
+    private static let libraryPageLimit = 50
+
+    /// Puts together a mosaic for each of these playlists that has no art, a few at a time and
+    /// off the page's run, so the list shows before its covers do. A cover that cannot be made
+    /// leaves the placeholder.
+    private func fillMissingCovers(playlistIds: [String]) {
+        let bare = playlistIds.filter { store.playlists[$0]?.images.variants.isEmpty == true }
+        guard !bare.isEmpty else { return }
+
+        let api = spclientAPI
+        Task {
+            for start in stride(from: 0, to: bare.count, by: 4) {
+                let wave = bare[start ..< min(start + 4, bare.count)]
+                let covers = await withTaskGroup(of: (String, ImageSet?).self) { group in
+                    for id in wave {
+                        group.addTask { (id, try? await api.mosaic(playlistId: id)) }
+                    }
+                    var covers: [String: ImageSet] = [:]
+                    for await (id, images) in group {
+                        covers[id] = images
+                    }
+                    return covers
+                }
+                for (id, images) in covers where store.playlists[id]?.images.variants.isEmpty == true {
+                    store.updatePlaylistDetails(id: id, images: images)
+                }
+            }
+        }
+    }
+
+    /// The display names of playlist owners, read once per owner for the session.
+    private var knownOwnerNames: [String: String] = [:]
+
+    /// The rootlist names each owner by id only, so the names come from their profiles, a page's
+    /// owners at once. A profile that does not answer leaves the id showing, as Spotifast does.
+    private func ownerNames(for owners: [String]) async -> [String: String] {
+        let unknown = Set(owners).subtracting(knownOwnerNames.keys)
+        let api = spclientAPI
+        let found = await withTaskGroup(of: (String, String?).self) { group in
+            for owner in unknown {
+                group.addTask { (owner, try? await api.userName(id: owner)) }
+            }
+            var found: [String: String] = [:]
+            for await (owner, name) in group {
+                if let name { found[owner] = name }
+            }
+            return found
+        }
+        knownOwnerNames.merge(found) { _, new in new }
+        return knownOwnerNames
     }
 
     /// Load more playlists (pagination)
