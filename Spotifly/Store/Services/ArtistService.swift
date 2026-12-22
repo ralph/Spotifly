@@ -21,18 +21,11 @@ final class ArtistService {
     private static let listKey = "user-artists"
     private let notFound = NotFoundMemory(.artist)
 
-    /// Every artist path now runs on the keymaster grant, which `PartnerAPI` holds itself, so
-    /// this service no longer takes a Web API token.
-    private let partnerAPI: PartnerAPI
+    /// The artist page, the followed artists and following: metadata and the collection service.
     private let spclientAPI: SpclientAPI
 
-    init(
-        store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
-        spclientAPI: SpclientAPI = SpclientAPI(),
-    ) {
+    init(store: AppStore, spclientAPI: SpclientAPI = SpclientAPI()) {
         self.store = store
-        self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
     }
 
@@ -100,36 +93,29 @@ final class ArtistService {
         }
     }
 
-    /// Loads an artist and their discography.
-    ///
-    /// Two requests, because the operations divide that way: `queryArtistOverview` knows who
-    /// the artist is but returns only a *sample* of releases — ten albums of fifteen for Daft
-    /// Punk — while `queryArtistDiscographyAll` returns all thirty-seven and no profile. The
-    /// artist page shows the whole discography, so it needs the full list. They run concurrently.
+    /// Loads an artist and their discography from spclient's metadata: the artist names every
+    /// release, and each release is read for its name, cover, date and track count.
     private func loadArtist(artistId: String) async throws {
-        async let overviewTask = partnerAPI.artist(id: artistId)
-        async let discographyTask = partnerAPI.artistDiscography(id: artistId)
-        let (overview, discography) = try await (overviewTask, discographyTask)
-
-        guard let artist = Artist(pathfinderOverview: overview) else {
+        guard let metadata = try await spclientAPI.artists(ids: [artistId])[artistId] else {
+            throw PartnerAPIError.notFound(.artist)
+        }
+        guard let artist = Artist(spclient: metadata, id: artistId) else {
             throw PartnerAPIError.emptyPayload
         }
+        let releaseIds = metadata.releaseIds
+        // An album the store already knows with its type and date is not read again. One from the
+        // start page or a search may lack them, and the page groups and sorts by both.
+        let known = Dictionary(uniqueKeysWithValues: releaseIds.compactMap { id in
+            store.albums[id].flatMap { $0.albumType != nil && $0.releaseDate != nil ? (id, $0) : nil }
+        })
+        let fetched = try await spclientAPI.albumEntities(ids: releaseIds.filter { known[$0] == nil })
+        try Task.checkCancellation()
 
+        // Newest first, as the web player lists them. The dates sort as text, being ISO, and the
+        // sort is stable, so releases of one day keep the artist's order.
+        let albums = releaseIds.compactMap { known[$0] ?? fetched[$0] }.sorted { ($0.releaseDate ?? "") > ($1.releaseDate ?? "") }
         store.upsertArtist(artist)
-        storeReleases(discography.releases, for: artist)
-    }
-
-    /// Stores an artist's releases and records their order under the artist.
-    ///
-    /// The releases carry no artist of their own — they are already nested under one — so the
-    /// artist's identity is handed down, exactly as the album view hands its cover art to its
-    /// tracks.
-    private func storeReleases(_ releases: [PathfinderRelease], for artist: Artist) {
-        let albums = releases.compactMap {
-            Album(pathfinderRelease: $0, artistId: artist.id, artistName: artist.name)
-        }
-
-        store.upsertAlbums(albums)
+        store.upsertAlbums(Array(fetched.values))
         store.setArtistAlbums(albums.map(\.id), for: artist.id)
     }
 

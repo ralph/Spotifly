@@ -102,9 +102,9 @@ same one pathfinder returns. The removal also cleared an entry that had been sav
 literally. That is the reading, not a certainty: the library was not re-snapshotted first.
 
 **There is more than one track-shaped response**, which is the part that bites. Pathfinder
-answers with its own shape for search results and the home and artist pages, and spclient's
-metadata has its own (album pages, playlist rows and Liked Songs are hydrated through it);
-each has its own `Track` initializer in
+answers with its own shape for search results and the home page, and spclient's
+metadata has its own (album and artist pages, playlist rows and Liked Songs are hydrated
+through it); each has its own `Track` initializer in
 `PartnerAPI/PathfinderEntities.swift` or `PartnerAPI/SpclientEntities.swift`. The failure
 mode is a hand-written conversion that reintroduces an original id from somewhere: the
 request looks correct and the store is wrong.

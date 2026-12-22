@@ -26,7 +26,7 @@ and Spotify Connect — it speaks itself, in Swift.
 | Where | What it does |
 |---|---|
 | `Spotifly/Auth/` | One OAuth grant (PKCE) against Spotify's own desktop client id, redirected to a one-shot listener on a loopback port. That single token is the bearer for every HTTP API and the dealer; tokens live in the keychain. |
-| `Spotifly/PartnerAPI/` | The APIs Spotify's own clients use: pathfinder GraphQL at `api-partner.spotify.com` for the library, search and pages, and spclient REST. Every play, transport command and transfer goes over spclient's connect-state (`SpclientAPI.swift`). The public Web API is not used. |
+| `Spotifly/PartnerAPI/` | The APIs Spotify's own clients use: pathfinder GraphQL at `api-partner.spotify.com` for search and the start page, and spclient REST for the library, the album, artist and playlist pages, and everything else. Every play, transport command and transfer goes over spclient's connect-state (`SpclientAPI.swift`). The public Web API is not used. |
 | `Spotifly/Store/` | The normalized `AppStore` and the services that fill it, and `PlayerModel`, which holds what the UI shows of the player — see `AGENTS.md`. |
 | `Spotifly/SpotifyPlayer.swift` | The static facade over `LibrespotClient.shared`: the session's lifecycle, transfers, and the tracks an album or playlist queues as. The client publishes its state as snapshots, which `PlayerModel` applies on the main actor. Plays and commands do not go through it: `PlaybackViewModel` sends them over connect-state, to the active device or to Soloist. |
 | `Spotifly/Soloist/` | `SoloistEngine` runs Spotify's Soloist, the only player, as a child process, with the key the user enters in Settings → Playback, from Spotify's Soloist dashboard. `SoloistInstaller` downloads it from Spotify and checks that Spotify signed it. Soloist is a Connect device like any other; its loopback WebSocket only says whether it is paired. See `plans/done/soloist-playback.md`. |
@@ -115,7 +115,7 @@ open -n --env SPOTIFLY_DEBUG_DEMO="$PWD/demo" -a "$(xcodebuild -scheme Spotifly 
 The song restarts every minute, so the bar stays mid-song. Capture a window with its shadow
 and without the pointer by its window id (`screencapture -x -l<id> shot.png`), and convert it
 for the README with `cwebp -q 90 -m 6 -alpha_q 100`. Nothing plays and nothing is fetched,
-so search, playing and the artist pages' popular tracks show nothing. Nothing reaches the
+so search and playing show nothing. Nothing reaches the
 account either: there is no access token, Soloist does not start, and Sign Out leaves the
 real login alone. The demo shares the real app's keychain and defaults.
 

@@ -228,54 +228,6 @@ struct PathfinderResponseTests {
         }
     }
 
-    /// Both artist operations answer an id that does not exist the same way, measured the same
-    /// day with `spotify:artist:0000000000000000000000`.
-    @Test func `an artist Spotify has none of is not found, from either operation`() async {
-        let api = partnerAPI { _ in
-            (Data(#"{"data":{"artistUnion":{"__typename":"NotFound"}}}"#.utf8), httpResponse(200))
-        }
-
-        await #expect(throws: PartnerAPIError.notFound(.artist)) {
-            _ = try await api.artist(id: "0000000000000000000000")
-        }
-        await #expect(throws: PartnerAPIError.notFound(.artist)) {
-            _ = try await api.artistDiscography(id: "0000000000000000000000")
-        }
-    }
-
-    /// Measured from the web player on 2026-09-29, on the playlist union: a malformed id answers
-    /// HTTP 200 with `GenericError`. The artist union is read the same way. It read as "Spotify returned no data", which named nothing Spotify said.
-    @Test func `a failure other than not found is an error that can be retried`() async {
-        let api = partnerAPI { _ in
-            (
-                Data(#"{"data":{"artistUnion":{"__typename":"GenericError","message":"status code: 400 BAD_REQUEST"}}}"#.utf8),
-                httpResponse(200),
-            )
-        }
-
-        await #expect(throws: PartnerAPIError.entityFailed(.artist)) {
-            _ = try await api.artist(id: "x")
-        }
-        #expect(isRetryable(PartnerAPIError.entityFailed(.playlist)))
-        #expect(!isRetryable(PartnerAPIError.notFound(.playlist)))
-    }
-
-    /// The web player's own code switches its unions on kinds besides the usual one, such as an
-    /// album's `PreRelease`, so a kind the app does not name decodes as before rather than
-    /// becoming an error.
-    @Test func `a kind the app does not name still decodes`() async throws {
-        let api = partnerAPI { _ in
-            (
-                Data(#"{"data":{"artistUnion":{"__typename":"PreRelease","uri":"spotify:artist:x"}}}"#.utf8),
-                httpResponse(200),
-            )
-        }
-
-        let artist = try await api.artist(id: "x")
-        #expect(artist.typename == "PreRelease")
-        #expect(artist.uri == "spotify:artist:x")
-    }
-
     @Test func `a non-200 is an error before the body is trusted`() async {
         let api = partnerAPI { _ in (Data(), httpResponse(403)) }
 
