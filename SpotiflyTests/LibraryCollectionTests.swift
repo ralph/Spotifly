@@ -33,20 +33,10 @@ private let artistMetadata = [
 /// A spclient answering the collection with `page` once and an empty page after it, as the
 /// last page of a set reads, and metadata from `metadata`. Records every path asked for.
 private func librarySpclient(page: String, metadata: [String: String], paths: Recorder<String>) -> SpclientAPI {
-    spclientAPI { request in
-        let path = request.url?.path ?? ""
-        // A metadata read is preceded by its CORS preflight, which is not counted.
-        if request.httpMethod != "OPTIONS" {
-            paths.record(path)
-        }
-        if path.hasSuffix("collection/v2/paging") {
-            let first = paths.values.count { $0.hasSuffix("collection/v2/paging") } == 1
-            return (first ? Data(hex: page) ?? Data() : Data(), httpResponse(200))
-        }
-        guard let gid = path.split(separator: "/").last, let json = metadata[String(gid)] else {
-            return (Data(), httpResponse(404))
-        }
-        return (Data(json.utf8), httpResponse(200))
+    metadataSpclient(metadata, paths: paths) { path in
+        guard path.hasSuffix("collection/v2/paging") else { return nil }
+        let first = paths.values.count { $0.hasSuffix("collection/v2/paging") } == 1
+        return (first ? Data(hex: page) ?? Data() : Data(), httpResponse(200))
     }
 }
 

@@ -13,11 +13,10 @@ import Foundation
 final class AlbumService {
     private let store: AppStore
 
-    /// Every album path now runs on the keymaster grant, which `PartnerAPI` holds itself — so
-    /// this service no longer takes a Web API token at all. Injectable so tests can drive it
-    /// without a network.
-    private let partnerAPI: PartnerAPI
     private let spclientAPI: SpclientAPI
+    /// Reads an album's tracks, so a track already in the store or already on its way is not
+    /// asked for twice.
+    private let trackService: TrackService
 
     /// One run per album ID — see `InFlightRequests`.
     private let albumRequests = InFlightRequests<Void>()
@@ -35,13 +34,17 @@ final class AlbumService {
 
     init(
         store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
         spclientAPI: SpclientAPI = SpclientAPI(),
+        trackService: TrackService? = nil,
         defaults: UserDefaults = .standard,
     ) {
         self.store = store
-        self.partnerAPI = partnerAPI
         self.spclientAPI = spclientAPI
+        self.trackService = trackService ?? TrackService(
+            store: store,
+            spclientAPI: spclientAPI,
+            metadataFetcher: { try await spclientAPI.trackEntities(ids: $0) },
+        )
         self.defaults = defaults
         sort = defaults.string(forKey: Self.sortKey).flatMap(AlbumSort.init(rawValue:)) ?? .recentlyAdded
     }
@@ -120,11 +123,10 @@ final class AlbumService {
 
     /// Makes sure the album's metadata *and* its track list are in the store.
     ///
-    /// Only what is missing goes over the network. An album opened from the library
-    /// list, an artist page or a search result already has its metadata, so just
-    /// `/albums/{id}/tracks` is fetched; on a second visit nothing is. Concurrent
-    /// callers share one run, and the run outlives a caller whose view was torn
-    /// down mid-flight — see `InFlightRequests`.
+    /// The album's metadata is read each time, since it names the tracks; of those, only the
+    /// ones the store lacks go over the network. On a second visit nothing does. Concurrent
+    /// callers share one run, and the run outlives a caller whose view was torn down
+    /// mid-flight — see `InFlightRequests`.
     func ensureAlbumLoaded(albumId: String) async throws {
         if let album = store.albums[albumId], album.detailsLoaded, album.tracksLoaded {
             return
@@ -138,22 +140,22 @@ final class AlbumService {
     }
 
     /// Loads an album and its tracks: the album's metadata names its tracks by id only, so their
-    /// names and durations come from their own metadata, read eight at a time.
+    /// names and durations come from their own metadata, through `TrackService`.
     private func loadAlbum(albumId: String) async throws {
         guard let metadata = try await spclientAPI.albums(ids: [albumId])[albumId] else {
             throw PartnerAPIError.notFound(.album)
         }
 
         let trackIds = metadata.trackIds
-        let fetched = try await spclientAPI.trackEntities(ids: trackIds)
+        try await trackService.ensureTracksLoaded(trackIds: trackIds)
+        try Task.checkCancellation()
         // The rows are whichever tracks resolved, in the album's order: an id here that the
         // store has no track for is a row the album view cannot render.
-        let tracks = trackIds.compactMap { fetched[$0] }
+        let tracks = trackIds.compactMap { store.tracks[$0] }
         guard let album = Album(spclient: metadata, id: albumId, tracks: tracks) else {
             throw PartnerAPIError.emptyPayload
         }
 
-        store.upsertTracks(tracks)
         store.upsertAlbum(album)
         if tracks.count < trackIds.count {
             debugLog("AlbumService", "album \(albumId) resolved \(tracks.count) of \(trackIds.count) tracks")

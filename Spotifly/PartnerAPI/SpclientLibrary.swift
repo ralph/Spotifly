@@ -86,7 +86,7 @@ extension Album {
             totalDurationMs: tracks?.reduce(0) { $0 + $1.durationMs },
             // With the tracks here, the views count them rather than trust a number that could
             // disagree with the rows on screen.
-            knownTrackCount: tracks == nil ? album.trackIds.count : nil,
+            knownTrackCount: tracks == nil ? (album.disc ?? []).reduce(0) { $0 + ($1.track?.count ?? 0) } : nil,
             detailsLoaded: tracks != nil,
             tracksLoaded: tracks != nil,
         )

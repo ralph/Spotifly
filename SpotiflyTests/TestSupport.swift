@@ -257,3 +257,27 @@ func playlistRowsStub(rows: String, recording recorded: Recorder<URLRequest> = R
         return (Data((request.httpMethod == "GET" ? rows : "{}").utf8), httpResponse(200))
     }
 }
+
+/// A spclient answering `metadata/4/<kind>/<gid>` from `metadata`, keyed by gid, and 404 for
+/// any other gid. CORS preflights are answered and not recorded; every other path is, and
+/// `other` may answer it first.
+func metadataSpclient(
+    _ metadata: [String: String],
+    paths: Recorder<String> = Recorder(),
+    other: (@Sendable (String) -> (Data, HTTPURLResponse)?)? = nil,
+) -> SpclientAPI {
+    spclientAPI { request in
+        guard request.httpMethod != "OPTIONS" else {
+            return (Data(), httpResponse(200))
+        }
+        let path = request.url?.path ?? ""
+        paths.record(path)
+        if let answer = other?(path) {
+            return answer
+        }
+        guard let gid = path.split(separator: "/").last, let json = metadata[String(gid)] else {
+            return (Data(), httpResponse(404))
+        }
+        return (Data(json.utf8), httpResponse(200))
+    }
+}

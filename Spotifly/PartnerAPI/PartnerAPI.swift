@@ -12,9 +12,10 @@ nonisolated enum PartnerAPIError: Error, LocalizedError, Equatable {
     case persistedQueryNotFound(String)
     case graphQLErrors([String])
     case emptyPayload
-    /// Spotify has no such album, artist or playlist for this account, and says so with HTTP
-    /// 200 and a union whose `__typename` is `NotFound`. Measured on 2026-09-29: an album from
-    /// another market and an id that never existed answer alike. Asking again gets the same
+    /// Spotify has no such album, artist or playlist for this account. Pathfinder says so with
+    /// HTTP 200 and a union whose `__typename` is `NotFound`; measured on 2026-09-29, an id from
+    /// another market and one that never existed answer alike. An album is read from spclient,
+    /// whose metadata answers 404. Asking again gets the same
     /// answer, so the views offer no retry; see `isRetryable(_:)`.
     case notFound(Entity)
     /// Spotify answered the album, artist or playlist with a failure `__typename` other than
