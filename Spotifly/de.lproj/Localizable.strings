@@ -356,6 +356,8 @@
 "speakers.output" = "Ausgabe";
 "speakers.output.system %@" = "Systemausgabe (%@)";
 "speakers.output.system_unnamed" = "Systemausgabe";
+"speakers.exclusive" = "Exklusive Ausgabe";
+"speakers.exclusive_hint" = "Solange Spotifly spielt, kann keine andere App auf diesem Gerät spielen. macOS leitet sie auf ein anderes um.";
 "speakers.output_hint" = "Nur Spotifly spielt auf dem gewählten Gerät. Der Rest des Macs bleibt bei der Systemausgabe.";
 "soloist.error.download %lld" = "Spotifys Download-Server antwortete mit %lld.";
 "soloist.error.unpack" = "Soloist ließ sich nicht entpacken oder starten.";

@@ -77,6 +77,14 @@ final class SoloistEngine {
 
     nonisolated static let outputDeviceKey = "soloistOutputDevice"
 
+    /// Whether Soloist takes the output device for itself while it plays (CoreAudio's hog mode).
+    /// Measured with 2.1.1.4 on 2026-12-22: it lets go on pause, and keeps the device from song to
+    /// song. Where that device is the system output, macOS makes another one the system output
+    /// for as long, and Soloist stays where it is.
+    private(set) var isOutputExclusive = UserDefaults.standard.bool(forKey: exclusiveOutputKey)
+
+    nonisolated static let exclusiveOutputKey = "soloistExclusiveOutput"
+
     private(set) var volumeNormalization = VolumeNormalization.stored
 
     /// Soloist's volume in percent, as it last reported it. It does not remember it itself: 2.1
@@ -214,6 +222,7 @@ final class SoloistEngine {
             "-w", "127.0.0.1:0",
             "--volume-normalization", volumeNormalization.rawValue,
         ] + Self.outputArguments(outputDevice) + Self.volumeArguments(volume)
+            + (isOutputExclusive ? ["--exclusive"] : [])
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
@@ -476,6 +485,14 @@ final class SoloistEngine {
         outputDevice = uid
         UserDefaults.standard.set(uid, forKey: Self.outputDeviceKey)
         debugLog("Soloist", "Output: \(uid ?? "system output")")
+        await restart()
+    }
+
+    func setOutputExclusive(_ isExclusive: Bool) async {
+        guard isExclusive != isOutputExclusive else { return }
+        isOutputExclusive = isExclusive
+        UserDefaults.standard.set(isExclusive, forKey: Self.exclusiveOutputKey)
+        debugLog("Soloist", "Exclusive output: \(isExclusive)")
         await restart()
     }
 
