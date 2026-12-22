@@ -137,27 +137,26 @@ final class AlbumService {
         }
     }
 
-    /// Loads an album and its tracks in **one** request.
-    ///
-    /// The Web API needed two, and the two-branch shape this replaces existed to skip the
-    /// details half when the store already had them. `getAlbum` returns details and tracks
-    /// together, so there is no half to skip — an album whose details are cached but whose
-    /// tracks are not costs the same request either way, and asking once is simpler than
-    /// arranging not to.
+    /// Loads an album and its tracks: the album's metadata names its tracks by id only, so their
+    /// names and durations come from their own metadata, read eight at a time.
     private func loadAlbum(albumId: String) async throws {
-        let union = try await partnerAPI.album(id: albumId)
+        guard let metadata = try await spclientAPI.albums(ids: [albumId])[albumId] else {
+            throw PartnerAPIError.notFound(.album)
+        }
 
-        guard let (album, tracks) = union.entities() else {
+        let trackIds = metadata.trackIds
+        let fetched = try await spclientAPI.trackEntities(ids: trackIds)
+        // The rows are whichever tracks resolved, in the album's order: an id here that the
+        // store has no track for is a row the album view cannot render.
+        let tracks = trackIds.compactMap { fetched[$0] }
+        guard let album = Album(spclient: metadata, id: albumId, tracks: tracks) else {
             throw PartnerAPIError.emptyPayload
         }
 
-        store.upsertAlbum(album)
         store.upsertTracks(tracks)
-
-        // `getAlbum` reports how many tracks the album has, and the request does not page. A
-        // short read would otherwise be a silently truncated album.
-        if let total = union.tracksV2?.totalCount, total > tracks.count {
-            debugLog("AlbumService", "album \(albumId) returned \(tracks.count) of \(total) tracks")
+        store.upsertAlbum(album)
+        if tracks.count < trackIds.count {
+            debugLog("AlbumService", "album \(albumId) resolved \(tracks.count) of \(trackIds.count) tracks")
         }
     }
 

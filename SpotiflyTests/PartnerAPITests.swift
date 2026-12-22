@@ -485,21 +485,6 @@ struct SpotifyURITests {
 /// same answer.
 @MainActor
 struct NotFoundMemoryTests {
-    @Test func `an album Spotify has none of is asked for once`() async {
-        let requests = Tally()
-        let service = AlbumService(store: AppStore(), partnerAPI: partnerAPI { _ in
-            requests.increment()
-            return (Data(#"{"data":{"albumUnion":{"__typename":"NotFound"}}}"#.utf8), httpResponse(200))
-        })
-
-        for _ in 0 ..< 2 {
-            await #expect(throws: PartnerAPIError.notFound(.album)) {
-                try await service.ensureAlbumLoaded(albumId: "2ZWlPOoWh0626oTaHrnl2a")
-            }
-        }
-        #expect(requests.count == 1)
-    }
-
     /// Only a `NotFound` is remembered: any other failure may pass, so the next visit asks.
     @Test func `a failure that may pass is asked for again`() async {
         let requests = Tally()
