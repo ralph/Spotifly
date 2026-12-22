@@ -19,6 +19,20 @@ final class SavedList {
 
     private var order: [String] = []
 
+    /// Entries removed since the order was read, which a later page must not bring back.
+    private var removed: Set<String> = []
+
+    /// Records a removal from the library, for the pages still to come.
+    func remove(_ id: String) {
+        removed.insert(id)
+    }
+
+    /// Records a save, undoing an earlier `remove`. The store shows the entry first already, and
+    /// a later page that names it again is not appended twice (`AppStore.appendUserAlbumIds`).
+    func add(_ id: String) {
+        removed.remove(id)
+    }
+
     /// One page from `offset`: the ids it shows, how many entries it covered, and how many the
     /// list holds. `readOrder` runs for the first page. `fetch` reads the entities the store
     /// lacks and `store` writes them, after the cancellation check that a superseded run needs
@@ -35,6 +49,7 @@ final class SavedList {
             let order = try await readOrder()
             try Task.checkCancellation()
             self.order = order
+            removed = []
         }
 
         let ids = Array(order.dropFirst(offset).prefix(Self.pageLimit))
@@ -44,6 +59,6 @@ final class SavedList {
             try Task.checkCancellation()
             store(Array(fetched.values))
         }
-        return (ids.filter(isStored), ids.count, order.count)
+        return (ids.filter { isStored($0) && !removed.contains($0) }, ids.count, order.count)
     }
 }

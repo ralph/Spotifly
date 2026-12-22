@@ -361,8 +361,10 @@ final class AppStore {
     }
 
     /// Append album IDs (for pagination)
+    /// Skips an album already listed, such as one saved from its page before its own list page
+    /// arrived.
     func appendUserAlbumIds(_ ids: [String]) {
-        userAlbumIds.append(contentsOf: ids)
+        userAlbumIds.append(contentsOf: ids.filter { !userAlbumIds.contains($0) })
     }
 
     /// Set user's artist IDs (replaces existing)
@@ -371,8 +373,9 @@ final class AppStore {
     }
 
     /// Append artist IDs (for pagination)
+    /// Skips an artist already listed, as `appendUserAlbumIds` does.
     func appendUserArtistIds(_ ids: [String]) {
-        userArtistIds.append(contentsOf: ids)
+        userArtistIds.append(contentsOf: ids.filter { !userArtistIds.contains($0) })
     }
 
     /// Set saved track IDs for the Favorites section (replaces existing list order only).

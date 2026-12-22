@@ -144,6 +144,7 @@ final class ArtistService {
         try await spclientAPI.saveToLibrary(uris: ["spotify:artist:\(artistId)"])
 
         // Update store on success
+        saved.add(artistId)
         store.addArtistToUserLibrary(artistId)
     }
 
@@ -152,6 +153,7 @@ final class ArtistService {
         try await spclientAPI.removeFromLibrary(uris: ["spotify:artist:\(artistId)"])
 
         // Update store on success
+        saved.remove(artistId)
         store.removeArtistFromUserLibrary(artistId)
     }
 }

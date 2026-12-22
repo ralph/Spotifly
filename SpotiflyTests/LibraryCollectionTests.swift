@@ -129,3 +129,49 @@ struct LibraryArtistsTests {
         #expect(artist.images.variants.map(\.size) == [640, 320, 160])
     }
 }
+
+/// A list's later pages are cut from the order read with the first, so edits made meanwhile
+/// must survive them.
+@MainActor
+struct SavedListTests {
+    private let order = (0 ..< 60).map { "id\($0)" }
+
+    private func page(_ list: SavedList, at offset: Int) async throws -> [String] {
+        try await list.page(
+            at: offset,
+            readOrder: { order },
+            isStored: { _ in true },
+            fetch: { _ in [String: Int]() },
+            store: { _ in },
+        ).ids
+    }
+
+    @Test func `an entry removed before its page arrives is not brought back`() async throws {
+        let list = SavedList()
+        _ = try await page(list, at: 0)
+
+        list.remove("id55")
+
+        #expect(try await !page(list, at: 50).contains("id55"))
+    }
+
+    @Test func `an entry saved again is shown again`() async throws {
+        let list = SavedList()
+        _ = try await page(list, at: 0)
+        list.remove("id55")
+
+        list.add("id55")
+
+        #expect(try await page(list, at: 50).contains("id55"))
+    }
+
+    @Test func `a later page does not list a saved album twice`() {
+        let store = AppStore()
+        store.setUserAlbumIds(["a", "b"])
+        store.addAlbumToUserLibrary("c")
+
+        store.appendUserAlbumIds(["c", "d"])
+
+        #expect(store.userAlbumIds == ["c", "a", "b", "d"])
+    }
+}

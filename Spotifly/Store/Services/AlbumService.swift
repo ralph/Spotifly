@@ -172,6 +172,7 @@ final class AlbumService {
         try await spclientAPI.saveToLibrary(uris: ["spotify:album:\(albumId)"])
 
         // Update store on success
+        saved.add(albumId)
         store.addAlbumToUserLibrary(albumId)
     }
 
@@ -180,6 +181,7 @@ final class AlbumService {
         try await spclientAPI.removeFromLibrary(uris: ["spotify:album:\(albumId)"])
 
         // Update store on success
+        saved.remove(albumId)
         store.removeAlbumFromUserLibrary(albumId)
     }
 }
