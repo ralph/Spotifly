@@ -17,18 +17,6 @@ struct PlayabilityTests {
         try JSONDecoder().decode(T.self, from: Data(json.utf8))
     }
 
-    @Test func `a playlist's withheld track is unplayable, with Spotify's reason`() throws {
-        let track = try Self.decode(PathfinderPlaylistTrack.self, """
-        {"uri":"spotify:track:6PpbRUIbMyUbJkWHS3eQ8j","name":"Girlfriend (feat. Dâm-Funk)",
-         "playability":{"playable":false,"reason":"COUNTRY_RESTRICTED"}}
-        """)
-
-        let entity = try #require(Track(pathfinderPlaylistTrack: track))
-
-        #expect(entity.playability == .unplayable(reason: "COUNTRY_RESTRICTED"))
-        #expect(!entity.isPlayable)
-    }
-
     @Test func `a playable search result, and one whose answer does not say, both play`() throws {
         let said = try Self.decode(PathfinderTrack.self, """
         {"id":"a","uri":"spotify:track:a","name":"A","playability":{"playable":true,"reason":"PLAYABLE"}}

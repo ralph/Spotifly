@@ -105,3 +105,33 @@ extension Artist {
         )
     }
 }
+
+// MARK: - Liked Songs
+
+/// Liked Songs, read as the playlist Spotify's own clients now read it as.
+///
+/// **One uri, not one per account.** `spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ` is a constant in
+/// the web player's bundle (beside "Your Episodes", `37i9dQZF1FgnTBfUlzkeKt`), so every
+/// account's client asks for the same one and the service answers with the caller's own songs.
+/// The web player switched to it behind two flags, `enableLikedSongsListPlatform` and
+/// `enableLikedSongsAsPlaylist`, both on by default, and playing Liked Songs swaps
+/// `spotify:collection:tracks` for this uri. spclient's playlist service answers it like any
+/// playlist, with the add time on every row (measured 2026-12-22).
+///
+/// **The list and the playback context have to be the same thing**, because the favorites view
+/// starts playback by index. `spotify:collection:tracks` resolves to the same songs in a
+/// different order wherever several share an `addedAt` to the second: measured on 2026-09-29,
+/// 121 of 609 rows sat at an index where it held another song. Reading this playlist's own rows
+/// keeps the two in step, and so do their ids: a relinked song is the row's own id, the one the
+/// context plays.
+///
+/// Writes go to the collection service (`SpclientAPI.saveToLibrary`): the playlist is a view of
+/// the collection, not a playlist anyone edits.
+nonisolated enum LikedSongs {
+    static let id = "37i9dQZF1F5p3rmiWPIYgZ"
+    static let uri = "spotify:playlist:\(id)"
+
+    /// One page of the favorites list. Only a page, not the whole list: the view loads more as
+    /// it scrolls.
+    static let pageLimit = 50
+}

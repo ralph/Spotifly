@@ -90,26 +90,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         sha256Hash: "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599",
     )
 
-    /// A playlist's details *and* its contents.
-    ///
-    /// **The name matters more than usual here.** `fetchPlaylist`, `fetchPlaylistContents` and
-    /// `fetchPlaylistMetadata` share this hash — one stored document defining three operations
-    /// — and `operationName` selects between them. Asking for the wrong one gets a playlist
-    /// with no tracks, or tracks with no names, rather than an error.
-    static let fetchPlaylist = PathfinderOperation(
-        name: "fetchPlaylist",
-        sha256Hash: playlistQueryHash,
-    )
-
-    /// A playlist's contents without its details; see `PathfinderPlaylistUnion`.
-    static let fetchPlaylistContents = PathfinderOperation(
-        name: "fetchPlaylistContents",
-        sha256Hash: playlistQueryHash,
-    )
-
-    private static let playlistQueryHash =
-        "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
-
     /// Spotify's own start page: a greeting and a list of titled shelves.
     ///
     /// Shared with `homeSection` and `homePinnedSections`. This replaced `23e37f2e…`, the
