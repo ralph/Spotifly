@@ -130,17 +130,7 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         name: "userTopContent",
         sha256Hash: "61b7353d3625780022dbc63d459eb64cd609e7e5e2a820f9160d65030efe2e15",
     )
-
-    /// Who the listener is, replacing `/me`.
-    static let profileAttributes = PathfinderOperation(
-        name: "profileAttributes",
-        sha256Hash: "08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0",
-    )
 }
-
-/// For operations that declare no variables at all — `{}` on the wire, which is what the
-/// endpoint expects. `profileAttributes` is the only one so far.
-nonisolated struct EmptyVariables: Encodable, Sendable {}
 
 /// The variables the artist operations take.
 nonisolated struct PathfinderArtistVariables: Encodable, Sendable {

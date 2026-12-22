@@ -88,3 +88,19 @@ extension ImageSet {
         self.init(variants: variants.sorted { $0.size > $1.size })
     }
 }
+
+extension UserProfile {
+    /// The signed-in listener, from `user-profile-view`.
+    ///
+    /// `id` is the username the grant names, which is the id the Web API and pathfinder gave
+    /// for the same account, so nothing that stored one has to be migrated. The profile URL is
+    /// built from the uri: the response carries none.
+    init(spclient profile: SpclientProfile, username: String) {
+        id = username
+        displayName = profile.name ?? username
+        imageURL = profile.imageURL.flatMap(URL.init(string:))
+        let uri = profile.uri ?? "spotify:user:\(username)"
+        self.uri = uri
+        externalUrl = SpotifyURI.webURL(uri)
+    }
+}

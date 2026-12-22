@@ -111,7 +111,15 @@ extension ImageSet {
     }
 }
 
-/// The part of a user's public profile the library shows: the name.
+/// The part of a user's public profile the app shows: the name, and for the listener's own
+/// profile the uri and the avatar.
 nonisolated struct SpclientProfile: Decodable, Sendable {
+    let uri: String?
     let name: String?
+    let imageURL: String?
+
+    enum CodingKeys: String, CodingKey {
+        case uri, name
+        case imageURL = "image_url"
+    }
 }

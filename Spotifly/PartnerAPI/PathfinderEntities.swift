@@ -226,27 +226,6 @@ extension Album {
     }
 }
 
-extension UserProfile {
-    /// From `profileAttributes`, which is what the web client asks instead of `/me`.
-    ///
-    /// `username` is the id: the Web API's `id` and this are the same string for the same
-    /// account, so nothing that stored one has to be migrated.
-    ///
-    /// The profile URL is **constructed** rather than read, because this response carries no
-    /// `external_urls`. That is a fixed form on Spotify's side, not a guess about this account —
-    /// but it is the one field here that is derived rather than measured.
-    init?(pathfinder profile: PathfinderProfile) {
-        guard let username = profile.username, !username.isEmpty else { return nil }
-
-        id = username
-        displayName = profile.name ?? username
-        imageURL = profile.avatar?.largestURL.flatMap(URL.init(string:))
-        let uri = profile.uri ?? "spotify:user:\(username)"
-        self.uri = uri
-        externalUrl = SpotifyURI.webURL(uri)
-    }
-}
-
 // MARK: - The start page
 
 /// What one `home` response resolves to: the entities to store, and the shelves that index them.

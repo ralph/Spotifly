@@ -12,7 +12,7 @@ import SwiftUI
 /// **The profile is optional, and logout does not wait for it.** This screen used to require
 /// one, and the router drew nothing at all when it was nil, which was survivable only while the
 /// profile came from `/me` on the dashboard grant: a broken *streaming* grant left it standing.
-/// Since the profile moved to `profileAttributes`, both run on the same grant — so a revoked
+/// Since the profile moved to the keymaster grant (now spclient), both run on one grant — so a revoked
 /// refresh token emptied this screen and took the logout button with it, and logout is exactly
 /// what clears the revoked grant. The app could not be recovered from inside itself.
 ///

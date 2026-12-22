@@ -11,14 +11,14 @@ import Foundation
 @Observable
 final class ProfileService {
     private let store: AppStore
-    private let partnerAPI: PartnerAPI
+    private let spclientAPI: SpclientAPI
 
     /// The writes' profile request, one run at a time under one key.
-    private let requests = InFlightRequests<Void>()
+    private let requests = InFlightRequests<UserProfile>()
     private static let key = "user-profile"
 
-    /// Whether a profile request has answered this session, even with a profile that has no name,
-    /// which asking again would not change.
+    /// Whether a profile request has answered this session. Not `store.userProfile != nil`: the
+    /// demo profile is stored without a request.
     private var answered = false
     /// The asking again after a failed launch request; see `loadForSession()`.
     private var sessionLoad: Task<Void, Never>?
@@ -31,12 +31,12 @@ final class ProfileService {
 
     init(
         store: AppStore,
-        partnerAPI: PartnerAPI = PartnerAPI(),
+        spclientAPI: SpclientAPI = SpclientAPI(),
         pause: @escaping SpotifyCredentials.Pause = { try await Task.sleep(for: $0) },
         network: NetworkMonitor = .shared,
     ) {
         self.store = store
-        self.partnerAPI = partnerAPI
+        self.spclientAPI = spclientAPI
         self.pause = pause
         self.network = network
     }
@@ -112,16 +112,9 @@ final class ProfileService {
             return profile
         }
 
-        try await requests.run(Self.key) {
+        return try await requests.run(Self.key) {
             try await self.reload()
         }
-
-        // A profile can arrive without the one field that matters — `UserProfile(pathfinder:)`
-        // is failable precisely because a nameless account cannot address a rootlist.
-        guard let profile = store.userProfile else {
-            throw SpclientError.accountUnknown
-        }
-        return profile
     }
 
     /// Asks for the profile, whatever the store holds, and never joins a request in flight.
@@ -129,11 +122,13 @@ final class ProfileService {
     /// For the launch and the network's return. Joining would let the retry join a request the
     /// launch started offline, and fail with it; see
     /// `plans/done/list-failures-the-retry-cannot-see.md`.
-    func reload() async throws {
-        let profile = try await partnerAPI.profile()
-        store.setUserProfile(UserProfile(pathfinder: profile))
+    @discardableResult
+    func reload() async throws -> UserProfile {
+        let profile = try await spclientAPI.ownProfile()
+        store.setUserProfile(profile)
         answered = true
         sessionLoad?.cancel()
+        return profile
     }
 
     #if DEBUG
