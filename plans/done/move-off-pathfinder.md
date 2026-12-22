@@ -1,18 +1,16 @@
 # Move what spclient can serve off pathfinder
 
-Status: **Open**, planned on 2026-12-21. Steps 1 to 5 built on 2026-12-22 in stacked draft PRs
-(#258 writes, #260 library, #261 album, #262 profile, #263 playlist page, #264 Liked Songs,
-#265 artist page, #266 recently played), none merged. Step 6 built in a draft PR stacked on
-#266 (#267): the Web API client, its grant and the switch, live-tested in the app, the sign-in
-sheet included. Search and top content have no spclient
-replacement: they stay on pathfinder, and when pathfinder refuses them the app guides the user
-to their own Web API app (Ralph, 2026-12-21).
+Status: **Done** 2026-12-22, all six steps merged: writes (#258), library (#259, #260), album
+(#261), profile (#262), playlist page (#263), Liked Songs (#264), artist page (#265), recently
+played (#266), and the listener's own Web API app (#267). Search and the top lists stay on
+pathfinder while it answers and no app is connected (Ralph, 2026-12-21). What was not checked is
+at the end.
 Components: `Spotifly/PartnerAPI/PartnerAPI.swift`, `Spotifly/PartnerAPI/PathfinderOperations.swift`,
 `Spotifly/PartnerAPI/Pathfinder*.swift`, `Spotifly/PartnerAPI/SpclientAPI.swift`,
 `Spotifly/PartnerAPI/SpclientEntities.swift`, `Spotifly/Store/Services/AlbumService.swift`,
 `ArtistService.swift`, `PlaylistService.swift`, `TrackService.swift`, `HomeService.swift`,
 `ProfileService.swift`, `SearchService.swift`; for the guided setup also `Spotifly/Views/SearchResultsView.swift`,
-`Spotifly/Views/PreferencesView.swift` and a new Web API client and grant in `Spotifly/Auth/`
+`Spotifly/Views/PreferencesView.swift` and the Web API client and grant in `Spotifly/WebAPI/`
 Found: 2026-12-21, measuring the rename to Songfly (`plans/open/rename-to-songfly.md` on the
 local branch `rename/songfly`, not merged)
 
@@ -283,9 +281,8 @@ production", seen 2026-12-21): it is in the Personal tier, it still lists
 again at least every half year, and the app must treat a refused refresh token as "set up
 search again", not as an error. That app can serve as the test app for this work.
 
-Open before building: whether the dashboard accepts a custom-scheme redirect URI for a *new*
-app. An existing app keeps the one it has. If a new app cannot add it, fall back to a fixed
-loopback address as Spotifast does.
+The dashboard accepts the custom-scheme redirect URI for a *new* app too (Ralph, 2026-12-22), so
+no loopback address is needed.
 
 ### Order of work
 
@@ -319,6 +316,28 @@ So the grant asks for `user-read-private user-top-read`.
 Each step removes its pathfinder operation, its persisted-query hash and its `Pathfinder*`
 decoding once nothing uses them.
 
+### As built
+
+Five pathfinder operations are left: the four searches and `userTopContent`. They are not sent
+while the listener's own app is connected. A full pass through the app on 2026-12-22 with one
+connected made about 1,200 requests, none of them to pathfinder.
+
+The setup is smaller than "The guided setup when pathfinder refuses" describes:
+
+- it is a section in Settings → General, "Your Own Spotify App", with one paragraph of
+  instructions and a button to the dashboard, not a sheet with steps;
+- a refused search says in words to connect an app there, without a button;
+- a refused top list says nothing: the start page only logs it and leaves the shelf out;
+- the client id is checked for its form only. An unknown id or a missing redirect URI shows on
+  Spotify's own page in the sign-in sheet;
+- an app that is connected is used at once, not only after a refusal;
+- a 429 is reported in words. `Retry-After` is not read.
+
+Two findings came after the plan was written. A search result can name the recording that plays
+instead of the saved one, so its heart can be out although the song is saved
+(`plans/open/track-identity-across-spotify-systems.md`, step 2). And the number above Favorites
+did not follow a heart (#271).
+
 ## Verification
 
 Per step, in a Debug build signed in with a real account:
@@ -343,3 +362,25 @@ For the guided setup:
 
 Once all steps are done, a build with another User-Agent shows every page except search and
 top content.
+
+### Checked on 2026-12-22
+
+In the app, in Debug builds:
+
+- start page, favorites, albums, artists, playlists, account, queue and search, with the listener's
+  own app connected;
+- moving, adding and removing a playlist row, the added one a second copy of a song: only that
+  row went;
+- a heart on and off from a playlist, an album, Favorites and the bar, read back from the
+  collection service. A song with a substitute was saved under the album's id, not the
+  substitute's;
+- connecting an app through the sheet, across a relaunch, disconnecting, and connecting again.
+  The top lists still loaded hours after the sign-in, past the token's hour, so the refresh works.
+
+Not checked:
+
+- signing in with an app registered now. The app used is an old one. The dashboard does accept
+  `de.rvdh.spotifly://callback` for a new app (Ralph, 2026-12-22);
+- a refusal by pathfinder in the app itself. The message for a refused search is unit-tested;
+- closing the sheet without approving, and a grant for another account;
+- a build under another User-Agent since the last step.

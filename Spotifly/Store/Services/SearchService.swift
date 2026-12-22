@@ -47,7 +47,7 @@ final class SearchService {
 
     /// Runs on the listener's own Web API app when they set one up, and on pathfinder, signed by
     /// the keymaster grant, otherwise. A pathfinder refusal (403) is the moment to ask for the
-    /// app, so it is reported as that (`plans/open/move-off-pathfinder.md`).
+    /// app, so it is reported as that (`plans/done/move-off-pathfinder.md`).
     func search(query: String) async {
         guard !query.isEmpty, !store.searchIsLoading else { return }
 

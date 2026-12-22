@@ -61,6 +61,15 @@ the broken rows straight back.
 
 ## Solution
 
+### The source changed on 2026-12-21
+
+The playlist library no longer comes from `libraryV3` but from spclient's rootlist (#259), so
+the measurements above and steps 1 and 3 below are out of date. The rootlist already names the
+folders, in order: a `spotify:start-group:<id>:<name>` row, the playlists in it, then
+`spotify:end-group:<id>`. `RootlistPage.playlists` skips those rows. Building the tree needs no
+further request. PR #104 built the interface for it on `libraryV3` and stays open: whether
+Spotifly should show folders at all is not decided (Ralph, 2026-12-22).
+
 ### Shape of the work
 
 1. **Measure `expandedFolders` and `folderUri` first.** One request with the whole tree and one
