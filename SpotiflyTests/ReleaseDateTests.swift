@@ -17,8 +17,8 @@ struct ReleaseDateTests {
     }
 
     /// Spotify writes a date it only knows the year of as that year's first of January. This is
-    /// `getAlbum`'s shape for Rodriguez, "Coming From Reality", measured
-    /// 2026-10-02, with each precision.
+    /// the `{isoString, precision}` shape, measured on `getAlbum` for Rodriguez, "Coming From
+    /// Reality", on 2026-10-02, with each precision; the discography sends the same.
     @Test(arguments: [
         ("YEAR", "1971"),
         ("MONTH", "1971-01"),

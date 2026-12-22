@@ -29,18 +29,6 @@ struct PlayabilityTests {
         #expect(!entity.isPlayable)
     }
 
-    /// The album's answer said `playable: false` and gave no reason.
-    @Test func `an album's withheld track is unplayable without a reason`() throws {
-        let track = try Self.decode(PathfinderAlbumTrack.self, """
-        {"uri":"spotify:track:6PpbRUIbMyUbJkWHS3eQ8j","name":"Girlfriend (feat. Dâm-Funk)",
-         "playability":{"playable":false}}
-        """)
-
-        let entity = try #require(Track(pathfinderAlbumTrack: track, albumId: "album", albumName: nil, images: .empty))
-
-        #expect(entity.playability == .unplayable(reason: nil))
-    }
-
     @Test func `a playable search result, and one whose answer does not say, both play`() throws {
         let said = try Self.decode(PathfinderTrack.self, """
         {"id":"a","uri":"spotify:track:a","name":"A","playability":{"playable":true,"reason":"PLAYABLE"}}

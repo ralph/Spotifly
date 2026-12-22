@@ -52,7 +52,7 @@ extension SpclientAPI {
 
     /// The same for albums, without their track lists.
     func albumEntities(ids: [String]) async throws -> [String: Album] {
-        try await Self.entities(albums(ids: ids), Album.init(spclient:id:))
+        try await Self.entities(albums(ids: ids)) { Album(spclient: $0, id: $1) }
     }
 
     /// The same for artists.

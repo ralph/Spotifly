@@ -66,8 +66,7 @@ extension Album {
             name: album.name ?? "",
             uri: uri,
             images: ImageSet(pathfinderSources: album.coverArt?.sources),
-            // Search returns only the year, where the library returns a date as precise as
-            // Spotify knows it. The album's page has the precise one once `getAlbum` answers.
+            // Search returns only the year. The album's page reads the precise one from spclient.
             releaseDate: album.date?.formatted,
             albumType: album.type?.lowercased(),
             artistId: album.artists?.items?.first?.id,
@@ -82,108 +81,11 @@ extension Album {
     }
 }
 
-extension PathfinderAlbumUnion {
-    /// The store entities this album resolves to: the album itself, and its tracks in order.
-    ///
-    /// One place rather than two, because the album and its tracks have to agree — the album's
-    /// `trackIds` are the ids of exactly the tracks returned beside it, and a track id the
-    /// store has no track for is a row the album view cannot render. Both the album screen and
-    /// the recently-played strip go through here.
-    func entities() -> (album: Album, tracks: [Track])? {
-        guard let albumId = id else { return nil }
-
-        // Built first, because the album's track ids are whichever of these survived.
-        let images = ImageSet(pathfinderSources: coverArt?.sources)
-        let albumTracks = tracks.compactMap {
-            Track(
-                pathfinderAlbumTrack: $0,
-                albumId: albumId,
-                albumName: name,
-                images: images,
-            )
-        }
-
-        guard let album = Album(
-            pathfinderUnion: self,
-            trackIds: albumTracks.map(\.id),
-            totalDurationMs: albumTracks.reduce(0) { $0 + $1.durationMs },
-        ) else {
-            return nil
-        }
-
-        return (album, albumTracks)
-    }
-}
-
-extension Album {
-    /// An album from `getAlbum`, with its track list already resolved.
-    ///
-    /// Takes `trackIds` rather than deriving them, because the caller stores the tracks and has
-    /// to agree with this about which ones made it in — an id here that `AppStore` has no track
-    /// for is a row the album view cannot render.
-    init?(pathfinderUnion album: PathfinderAlbumUnion, trackIds: [String], totalDurationMs: Int?) {
-        guard let id = album.id, let uri = album.uri else { return nil }
-
-        let artist = album.firstArtist
-
-        self.init(
-            id: id,
-            name: album.name ?? "",
-            uri: uri,
-            images: ImageSet(pathfinderSources: album.coverArt?.sources),
-            releaseDate: album.date?.formatted,
-            // `ALBUM`, `SINGLE`, `COMPILATION` — the Web API's lowercase spelling is what the
-            // views compare against.
-            albumType: album.type?.lowercased(),
-            artistId: artist?.id ?? artist?.uri.flatMap(SpotifyURI.id(from:)),
-            artistName: artist?.profile?.name ?? "Unknown",
-            trackIds: trackIds,
-            totalDurationMs: totalDurationMs,
-            // Nil rather than the reported total: the tracks are here, so the views count them
-            // instead of trusting a number that could disagree with the rows on screen.
-            knownTrackCount: nil,
-            detailsLoaded: true,
-            tracksLoaded: true,
-        )
-    }
-}
-
-extension Track {
-    /// One track of an album.
-    ///
-    /// The album context is passed in because the track carries none — `getAlbum` returns the
-    /// album once and its tracks beneath it, so repeating the cover art on every track would be
-    /// the response saying the same thing twenty times.
-    init?(
-        pathfinderAlbumTrack track: PathfinderAlbumTrack,
-        albumId: String,
-        albumName: String?,
-        images: ImageSet,
-    ) {
-        guard let id = track.id, let uri = track.uri else { return nil }
-
-        self.init(
-            id: id,
-            name: track.name ?? "",
-            uri: uri,
-            durationMs: track.duration?.totalMilliseconds ?? 0,
-            trackNumber: track.trackNumber,
-            albumId: albumId,
-            artistId: track.firstArtistId,
-            artistName: track.artistNames.first ?? "Unknown",
-            albumName: albumName,
-            images: images,
-            playability: Playability(pathfinder: track.playability),
-        )
-    }
-}
-
 extension PathfinderPlaylistUnion {
     /// The store entities this playlist resolves to: the playlist with its items, and the
     /// tracks those items point at.
     ///
-    /// The item list and the track list are built together for the same reason the album's are:
-    /// an item whose track could not be decoded would be a row the view cannot render, so it is
+    /// The item list and the track list are built together: an item whose track could not be decoded would be a row the view cannot render, so it is
     /// dropped from both rather than from one.
     func entities() -> (playlist: Playlist, tracks: [Track])? {
         guard let playlistId = id, let uri else { return nil }

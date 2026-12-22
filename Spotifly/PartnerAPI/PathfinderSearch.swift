@@ -207,7 +207,7 @@ nonisolated struct PathfinderAlbum: Decodable, Sendable {
     let type: String?
     let artists: PathfinderArtistList?
     let coverArt: PathfinderImage?
-    /// Search sends `{year}`, `getAlbum` `{isoString, precision}`; see `PathfinderReleaseDate`.
+    /// Search sends `{year}`; see `PathfinderReleaseDate`.
     let date: PathfinderReleaseDate?
 
     var id: String? {

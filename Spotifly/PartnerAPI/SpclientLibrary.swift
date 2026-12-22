@@ -44,6 +44,11 @@ nonisolated struct SpclientAlbum: Decodable, Sendable {
     let disc: [Disc]?
     let coverGroup: SpclientTrack.Album.CoverGroup?
 
+    /// The tracks, every disc in order, by base62 id.
+    var trackIds: [String] {
+        (disc ?? []).flatMap { $0.track ?? [] }.compactMap { $0.gid.flatMap(SpotifyGID.base62(fromGID:)) }
+    }
+
     enum CodingKeys: String, CodingKey {
         case name, artist, type, date, disc
         case coverGroup = "cover_group"
@@ -63,8 +68,9 @@ nonisolated struct SpclientArtist: Decodable, Sendable {
 }
 
 extension Album {
-    /// A library album. The track list is not in it, so the album's page loads that.
-    init?(spclient album: SpclientAlbum, id: String) {
+    /// An album, with its tracks where they were read: the album page reads them, the library
+    /// list does not.
+    init?(spclient album: SpclientAlbum, id: String, tracks: [Track]? = nil) {
         guard let name = album.name else { return nil }
 
         self.init(
@@ -76,10 +82,13 @@ extension Album {
             albumType: album.type?.lowercased(),
             artistId: album.artist?.first?.gid.flatMap(SpotifyGID.base62(fromGID:)),
             artistName: album.artist?.first?.name ?? "Unknown",
-            trackIds: [],
-            totalDurationMs: nil,
-            knownTrackCount: (album.disc ?? []).reduce(0) { $0 + ($1.track?.count ?? 0) },
-            detailsLoaded: false,
+            trackIds: tracks?.map(\.id) ?? [],
+            totalDurationMs: tracks?.reduce(0) { $0 + $1.durationMs },
+            // With the tracks here, the views count them rather than trust a number that could
+            // disagree with the rows on screen.
+            knownTrackCount: tracks == nil ? (album.disc ?? []).reduce(0) { $0 + ($1.track?.count ?? 0) } : nil,
+            detailsLoaded: tracks != nil,
+            tracksLoaded: tracks != nil,
         )
     }
 }

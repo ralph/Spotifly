@@ -72,19 +72,6 @@ nonisolated struct PathfinderOperation: Sendable, Equatable {
         sha256Hash: "d520014e748f9ea44f7707d8df1819867ac1205e8b7f3e28f22fe5fc858921b1",
     )
 
-    /// Album details *and* its track list in one response — the whole album view.
-    ///
-    /// libspot declares `OpGetAlbum` and then falls through to `panic("not implemented")`, so
-    /// this has always come from the web client. The same stored document also defines
-    /// `queryAlbumTracks`, which the artist page uses to preview a release. An album that is not
-    /// available in the account's market answers `albumUnion: {"__typename": "NotFound"}` with
-    /// HTTP 200 rather than an error, which `PartnerAPI.album(id:)` turns into
-    /// `PartnerAPIError.notFound`.
-    static let getAlbum = PathfinderOperation(
-        name: "getAlbum",
-        sha256Hash: "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f",
-    )
-
     /// Who the artist is: name and images. Also carries a *sample* of the discography, which
     /// is why the full list comes from `queryArtistDiscographyAll` instead — this one returns
     /// ten albums of fifteen and ten singles of twenty-one, and the artist page offers "show
@@ -161,19 +148,6 @@ nonisolated struct PathfinderArtistVariables: Encodable, Sendable {
     var locale: String = ""
     var offset: Int = 0
     var limit: Int = 100
-}
-
-/// The variables `getAlbum` takes.
-///
-/// `limit` is what the web client sets to 300 for an album track list, and no album approaches
-/// that. Paging is deliberately not implemented: the response reports `totalCount`, so a short
-/// read is detectable rather than silent, and whether `offset` is honoured by this document was
-/// not measured — building a paging loop on an unverified offset risks repeating a page forever.
-nonisolated struct PathfinderAlbumVariables: Encodable, Sendable {
-    var uri: String
-    var locale: String = ""
-    var offset: Int = 0
-    var limit: Int = 300
 }
 
 /// The variables every search operation takes.

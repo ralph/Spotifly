@@ -203,7 +203,7 @@ struct PathfinderResponseTests {
         #expect(try await api.searchTracks("nothing at all").entities.isEmpty)
     }
 
-    @Test func `a retired persisted query is reported as such`() async throws {
+    @Test func `a retired persisted query is reported as such`() async {
         // The failure this design invites: Spotify ships a new web client and the vendored
         // hash stops resolving. Naming it saves the next person the hunt.
         let api = partnerAPI { _ in
@@ -218,7 +218,7 @@ struct PathfinderResponseTests {
         }
     }
 
-    @Test func `a GraphQL error in a 200 body is still an error`() async throws {
+    @Test func `a GraphQL error in a 200 body is still an error`() async {
         let api = partnerAPI { _ in
             (Data(#"{"errors":[{"message":"Something broke"}]}"#.utf8), httpResponse(200))
         }
@@ -228,25 +228,9 @@ struct PathfinderResponseTests {
         }
     }
 
-    /// Discovery's US id, asked for from a DE account on 2026-09-29: HTTP 200, and a union that
-    /// says it is `NotFound`. It read as "Spotify returned no data", with a Try again button
-    /// that could never succeed.
-    @Test func `an album Spotify has none of is not found, not empty`() async throws {
-        let api = partnerAPI { _ in
-            (
-                Data(#"{"data":{"albumUnion":{"__typename":"NotFound"},"meV2":{"ianaTimezoneId":"Europe/Berlin"}}}"#.utf8),
-                httpResponse(200),
-            )
-        }
-
-        await #expect(throws: PartnerAPIError.notFound(.album)) {
-            _ = try await api.album(id: "2ZWlPOoWh0626oTaHrnl2a")
-        }
-    }
-
     /// Both artist operations answer an id that does not exist the same way, measured the same
     /// day with `spotify:artist:0000000000000000000000`.
-    @Test func `an artist Spotify has none of is not found, from either operation`() async throws {
+    @Test func `an artist Spotify has none of is not found, from either operation`() async {
         let api = partnerAPI { _ in
             (Data(#"{"data":{"artistUnion":{"__typename":"NotFound"}}}"#.utf8), httpResponse(200))
         }
@@ -261,7 +245,7 @@ struct PathfinderResponseTests {
 
     /// Measured from the web player on 2026-09-29, under the app's variables and its own. With
     /// no uri to build a playlist from, it read as "Spotify returned no data", with a Try again.
-    @Test func `a playlist Spotify has none of is not found, not empty`() async throws {
+    @Test func `a playlist Spotify has none of is not found, not empty`() async {
         let api = partnerAPI { _ in
             (
                 Data(#"{"data":{"playlistV2":{"__typename":"NotFound","message":"Object with uri 'spotify:playlist:0000000000000000000000' not found"}}}"#.utf8),
@@ -276,7 +260,7 @@ struct PathfinderResponseTests {
 
     /// Measured from the web player on 2026-09-29: a malformed playlist id answers HTTP 200 with
     /// `GenericError`. It read as "Spotify returned no data", which named nothing Spotify said.
-    @Test func `a failure other than not found is an error that can be retried`() async throws {
+    @Test func `a failure other than not found is an error that can be retried`() async {
         let api = partnerAPI { _ in
             (
                 Data(#"{"data":{"playlistV2":{"__typename":"GenericError","message":"Failed to fetch playlist for uri spotify:playlist:x, status code: 400 BAD_REQUEST"}}}"#.utf8),
@@ -291,22 +275,23 @@ struct PathfinderResponseTests {
         #expect(!isRetryable(PartnerAPIError.notFound(.playlist)))
     }
 
-    /// The web player's own code switches the album union on `PreRelease` besides `Album`, so a
-    /// kind the app does not name decodes as before rather than becoming an error.
+    /// The web player's own code switches its unions on kinds besides the usual one, such as an
+    /// album's `PreRelease`, so a kind the app does not name decodes as before rather than
+    /// becoming an error.
     @Test func `a kind the app does not name still decodes`() async throws {
         let api = partnerAPI { _ in
             (
-                Data(#"{"data":{"albumUnion":{"__typename":"PreRelease","uri":"spotify:album:2noRn2Aes5aoNVsU6iWThc","name":"Soon"}}}"#.utf8),
+                Data(#"{"data":{"playlistV2":{"__typename":"PreRelease","uri":"spotify:playlist:x","name":"Soon"}}}"#.utf8),
                 httpResponse(200),
             )
         }
 
-        let album = try await api.album(id: "2noRn2Aes5aoNVsU6iWThc")
-        #expect(album.typename == "PreRelease")
-        #expect(album.name == "Soon")
+        let playlist = try await api.playlist(id: "x")
+        #expect(playlist.typename == "PreRelease")
+        #expect(playlist.name == "Soon")
     }
 
-    @Test func `a non-200 is an error before the body is trusted`() async throws {
+    @Test func `a non-200 is an error before the body is trusted`() async {
         let api = partnerAPI { _ in (Data(), httpResponse(403)) }
 
         await #expect(throws: PartnerAPIError.self) {
@@ -344,7 +329,7 @@ struct ClientTokenRecoveryTests {
 
     /// One retry, not a loop: a 401 that survives a fresh client token is about the bearer or
     /// the account, and asking again would only spend requests.
-    @Test func `a second 401 is reported rather than retried again`() async throws {
+    @Test func `a second 401 is reported rather than retried again`() async {
         let attempts = Tally()
 
         let api = partnerAPI(invalidateClientToken: { _ in }) { _ in
@@ -358,7 +343,7 @@ struct ClientTokenRecoveryTests {
         #expect(attempts.count == 2)
     }
 
-    @Test func `a failure that names no client token does not touch it`() async throws {
+    @Test func `a failure that names no client token does not touch it`() async {
         let rejected = Recorder<String>()
 
         let api = partnerAPI(invalidateClientToken: { rejected.record($0) }) { _ in
@@ -485,21 +470,6 @@ struct SpotifyURITests {
 /// same answer.
 @MainActor
 struct NotFoundMemoryTests {
-    @Test func `an album Spotify has none of is asked for once`() async {
-        let requests = Tally()
-        let service = AlbumService(store: AppStore(), partnerAPI: partnerAPI { _ in
-            requests.increment()
-            return (Data(#"{"data":{"albumUnion":{"__typename":"NotFound"}}}"#.utf8), httpResponse(200))
-        })
-
-        for _ in 0 ..< 2 {
-            await #expect(throws: PartnerAPIError.notFound(.album)) {
-                try await service.ensureAlbumLoaded(albumId: "2ZWlPOoWh0626oTaHrnl2a")
-            }
-        }
-        #expect(requests.count == 1)
-    }
-
     /// Only a `NotFound` is remembered: any other failure may pass, so the next visit asks.
     @Test func `a failure that may pass is asked for again`() async {
         let requests = Tally()

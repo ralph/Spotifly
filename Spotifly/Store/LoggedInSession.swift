@@ -32,9 +32,9 @@ final class LoggedInSession {
         self.store = store
         profileService = ProfileService(store: store)
         playlistService = PlaylistService(store: store, profileService: profileService)
-        albumService = AlbumService(store: store)
-        artistService = ArtistService(store: store)
         trackService = TrackService(store: store)
+        albumService = AlbumService(store: store, trackService: trackService)
+        artistService = ArtistService(store: store)
         queueService = QueueService(store: store, trackService: trackService)
         deviceService = DeviceService()
         homeService = HomeService(store: store)

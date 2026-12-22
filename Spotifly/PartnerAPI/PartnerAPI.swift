@@ -12,9 +12,10 @@ nonisolated enum PartnerAPIError: Error, LocalizedError, Equatable {
     case persistedQueryNotFound(String)
     case graphQLErrors([String])
     case emptyPayload
-    /// Spotify has no such album, artist or playlist for this account, and says so with HTTP
-    /// 200 and a union whose `__typename` is `NotFound`. Measured on 2026-09-29: an album from
-    /// another market and an id that never existed answer alike. Asking again gets the same
+    /// Spotify has no such album, artist or playlist for this account. Pathfinder says so with
+    /// HTTP 200 and a union whose `__typename` is `NotFound`; measured on 2026-09-29, an id from
+    /// another market and one that never existed answer alike. An album is read from spclient,
+    /// whose metadata answers 404. Asking again gets the same
     /// answer, so the views offer no retry; see `isRetryable(_:)`.
     case notFound(Entity)
     /// Spotify answered the album, artist or playlist with a failure `__typename` other than
@@ -151,21 +152,6 @@ nonisolated struct PartnerAPI: Sendable {
     }
 
     // MARK: - Album
-
-    /// An album's details *and* its track list, in one request.
-    ///
-    /// The Web API needed two — `/albums/{id}` and `/albums/{id}/tracks` — and this replaces
-    /// both. spclient can also answer albums, but its `disc[].track[]` entries carry a `gid`
-    /// and nothing else, so rendering one album would cost a request per track; measured
-    /// against Discovery, that is fifteen requests instead of one.
-    func album(id: String) async throws -> PathfinderAlbumUnion {
-        let response: PathfinderAlbumResponse = try await query(
-            .getAlbum,
-            variables: PathfinderAlbumVariables(uri: "spotify:album:\(id)"),
-        )
-
-        return try Self.entity(response.data?.albumUnion, kind: .album)
-    }
 
     // MARK: - Artist
 
@@ -327,8 +313,8 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Transport
 
-    /// Generic over the whole envelope rather than over a search payload: `getAlbum` answers
-    /// with `data.albumUnion`, not `data.searchV2`, so the shape below `data` is the
+    /// Generic over the whole envelope rather than over a search payload: `fetchPlaylist` answers
+    /// with `data.playlistV2`, not `data.searchV2`, so the shape below `data` is the
     /// operation's business. Search call sites name `PathfinderResponse<…>` and are unchanged.
     ///
     /// A failure that may pass is asked for again, unless the operation says not to; see
