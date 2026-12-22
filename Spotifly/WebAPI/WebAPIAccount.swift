@@ -10,7 +10,7 @@ import AuthenticationServices
 import Foundation
 
 /// The grant for the Web API app the listener registered themselves, which serves search and
-/// the top tracks and artists once pathfinder no longer does (`plans/open/move-off-pathfinder.md`).
+/// the top tracks and artists once pathfinder no longer does (`plans/done/move-off-pathfinder.md`).
 ///
 /// **A second grant, on purpose kept apart from the first.** The keymaster grant
 /// (`KeymasterSession`) is the desktop client's and signs everything else. That token must
