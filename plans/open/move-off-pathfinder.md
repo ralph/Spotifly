@@ -1,7 +1,10 @@
 # Move what spclient can serve off pathfinder
 
-Status: **Open**, planned on 2026-12-21, nothing built. The reads, the writes and track
-identity are measured (step 1 done, 2026-12-21). Search and top content have no spclient
+Status: **Open**, planned on 2026-12-21. Steps 1 to 5 built on 2026-12-22 in stacked draft PRs
+(#258 writes, #260 library, #261 album, #262 profile, #263 playlist page, #264 Liked Songs,
+#265 artist page, #266 recently played), none merged. Step 6 built in a draft PR stacked on
+#266: the Web API client, its grant and the switch, live-tested with a measurement token; the
+sign-in sheet itself is not yet tried in the app. Search and top content have no spclient
 replacement: they stay on pathfinder, and when pathfinder refuses them the app guides the user
 to their own Web API app (Ralph, 2026-12-21).
 Components: `Spotifly/PartnerAPI/PartnerAPI.swift`, `Spotifly/PartnerAPI/PathfinderOperations.swift`,
@@ -297,6 +300,21 @@ loopback address as Spotifast does.
 6. **The guided setup** for search and top content: the Web API client, its grant, the sheet,
    and the switch on pathfinder's 403. It can come before steps 2 to 5, since it does not
    depend on them.
+
+### The Web API as built, measured
+
+Measured on 2026-12-22 with Ralph's dashboard app (Personal tier):
+
+- `/v1/search` takes every type in one request, at most **10 per type** (`limit=11` answers 400
+  "Invalid limit"), more by `offset`. A page of playlists can hold `null` items.
+- Without a market a track names no `is_playable`, so the app sends `market=from_token`, which
+  needs the scope `user-read-private`: asked with `user-top-read` alone, search answers 403
+  "Insufficient client scope".
+- A relinked track comes back under its market id, with no `linked_from` ("The Letter":
+  `7FcObTmCbQYyC8qzlTL2SE`), the same as pathfinder.
+- `/v1/me/top/{tracks,artists}?time_range=short_term|medium_term|long_term` answered 200.
+
+So the grant asks for `user-read-private user-top-read`.
 
 Each step removes its pathfinder operation, its persisted-query hash and its `Pathfinder*`
 decoding once nothing uses them.
