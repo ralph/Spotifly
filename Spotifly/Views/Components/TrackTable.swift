@@ -255,6 +255,14 @@ private struct CellEnvironment: ViewModifier {
     }
 }
 
+private extension BackgroundProminence {
+    /// What marks the playing row: the accent colour, or the primary one on a selected row, whose
+    /// background is the accent.
+    var playingStyle: AnyShapeStyle {
+        self == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+    }
+}
+
 /// The row's number, or a waveform moving while its track plays. Each cell follows the playing
 /// track itself, so a change of it redraws two cells rather than the whole table.
 private struct NumberCell: View {
@@ -262,12 +270,13 @@ private struct NumberCell: View {
     let currentRowId: String?
 
     @Environment(PlaybackViewModel.self) private var playbackViewModel
+    @Environment(\.backgroundProminence) private var backgroundProminence
 
     var body: some View {
         Group {
             if row.isPlaying(currentRowId: currentRowId, playingUri: playbackViewModel.currentTrackUri) {
                 Image(systemName: "waveform")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(backgroundProminence.playingStyle)
                     .symbolEffect(.variableColor.iterative, isActive: playbackViewModel.isPlaying)
             } else {
                 Text(row.number, format: .number)
@@ -286,6 +295,7 @@ private struct TitleCell: View {
     let currentRowId: String?
 
     @Environment(PlaybackViewModel.self) private var playbackViewModel
+    @Environment(\.backgroundProminence) private var backgroundProminence
 
     private var track: Track {
         row.track
@@ -304,7 +314,7 @@ private struct TitleCell: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(track.name)
                     .fontWeight(isPlaying ? .medium : .regular)
-                    .foregroundStyle(isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .foregroundStyle(isPlaying ? backgroundProminence.playingStyle : AnyShapeStyle(.primary))
                 Text(track.artistName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
