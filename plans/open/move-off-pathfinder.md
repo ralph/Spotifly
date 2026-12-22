@@ -3,8 +3,8 @@
 Status: **Open**, planned on 2026-12-21. Steps 1 to 5 built on 2026-12-22 in stacked draft PRs
 (#258 writes, #260 library, #261 album, #262 profile, #263 playlist page, #264 Liked Songs,
 #265 artist page, #266 recently played), none merged. Step 6 built in a draft PR stacked on
-#266: the Web API client, its grant and the switch, live-tested with a measurement token; the
-sign-in sheet itself is not yet tried in the app. Search and top content have no spclient
+#266 (#267): the Web API client, its grant and the switch, live-tested in the app, the sign-in
+sheet included. Search and top content have no spclient
 replacement: they stay on pathfinder, and when pathfinder refuses them the app guides the user
 to their own Web API app (Ralph, 2026-12-21).
 Components: `Spotifly/PartnerAPI/PartnerAPI.swift`, `Spotifly/PartnerAPI/PathfinderOperations.swift`,
