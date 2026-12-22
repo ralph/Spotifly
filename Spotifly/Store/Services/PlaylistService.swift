@@ -62,15 +62,24 @@ final class PlaylistService {
 
         try await listRequests.run(Self.listKey) {
             try await self.store.loadLibraryPage(\.playlistsPagination) { offset in
-                let page = try await self.partnerAPI.libraryPlaylists(offset: offset)
+                let page = try await self.spclientAPI.rootlistPage(offset: offset, limit: Self.libraryPageLimit)
+                // Can be fewer than the page holds: a folder's start and end are rows of their
+                // own, skipped here, which shows the playlists inside them flat.
+                let rows = page.playlists
+                let names = await self.ownerNames(for: rows.compactMap(\.details.ownerUsername))
                 // See AlbumService.loadUserAlbums: a superseded run must not write.
                 try Task.checkCancellation()
 
-                // Can be fewer than the page holds. Folders are excluded by asking for the
-                // list flattened (see `PathfinderLibraryVariables`) rather than by being
-                // filtered here, which also brings back the playlists nested inside them.
-                let playlists = page.entities.compactMap { Playlist(pathfinder: $0) }
+                let playlists = rows.map { id, details in
+                    Playlist(
+                        rootlist: details,
+                        id: id,
+                        ownerName: details.ownerUsername.flatMap { names[$0] },
+                        mosaic: self.mosaics[id].flatMap { $0.revision == details.revision ? $0.images : nil },
+                    )
+                }
                 self.store.upsertPlaylists(playlists)
+                self.makeMosaics(for: rows)
 
                 let playlistIds = playlists.map(\.id)
                 if offset == 0 {
@@ -79,8 +88,83 @@ final class PlaylistService {
                     self.store.appendUserPlaylistIds(playlistIds)
                 }
 
-                return (page.items?.count ?? 0, page.totalCount ?? 0)
+                return (page.received, page.length)
             }
+        }
+    }
+
+    /// How many rootlist rows one library page asks for.
+    private static let libraryPageLimit = 50
+
+    /// The mosaics made for playlists without a cover of their own, with the revision each was
+    /// made from: a playlist whose rows changed gets a new one. Nil images means its first rows
+    /// held no cover, which is not asked again until the playlist changes.
+    private var mosaics: [String: (revision: String?, images: ImageSet?)] = [:]
+    private var mosaicsInFlight: Set<String> = []
+
+    /// How many mosaics are made at once; each reads a playlist's first rows and their tracks.
+    private static let mosaicsAtOnce = 4
+
+    /// Makes a mosaic for each of these playlists that has no cover and none made from its
+    /// current revision, off the page's run, so the list shows before its covers do.
+    private func makeMosaics(for rows: [(id: String, details: RootlistPage.Details)]) {
+        let wanted = rows.filter { id, details in
+            !details.hasCover && mosaics[id]?.revision != details.revision && !mosaicsInFlight.contains(id)
+        }
+        guard !wanted.isEmpty else { return }
+        mosaicsInFlight.formUnion(wanted.map(\.id))
+
+        let api = spclientAPI
+        Task {
+            for start in stride(from: 0, to: wanted.count, by: Self.mosaicsAtOnce) {
+                let wave = wanted[start ..< min(start + Self.mosaicsAtOnce, wanted.count)]
+                let made = await Self.values(for: wave.map(\.id)) { id in
+                    try? await PlaylistMosaic.images(playlistId: id, api: api)
+                }
+                for (id, details) in wave {
+                    mosaicsInFlight.remove(id)
+                    mosaics[id] = (details.revision, made[id])
+                    if let images = made[id] {
+                        store.updatePlaylistDetails(id: id, images: images)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The display names of playlist owners, for the session. An owner whose profile did not
+    /// answer is named by the id, as Spotifast does, and not asked again.
+    private var knownOwnerNames: [String: String] = [:]
+
+    /// The rootlist names each owner by id only, so the names come from their profiles, a page's
+    /// new owners at once. The account's own name is already in the store.
+    private func ownerNames(for owners: [String]) async -> [String: String] {
+        if let me = store.userProfile {
+            knownOwnerNames[me.id] = me.displayName
+        }
+        let unknown = Array(Set(owners).subtracting(knownOwnerNames.keys))
+        let api = spclientAPI
+        let found = await Self.values(for: unknown) { try? await api.userName(id: $0) }
+        for owner in unknown {
+            knownOwnerNames[owner] = found[owner] ?? owner
+        }
+        return knownOwnerNames
+    }
+
+    /// Runs `fetch` for every key at once and collects the answers that came back.
+    private nonisolated static func values<Value: Sendable>(
+        for keys: [String],
+        _ fetch: @escaping @Sendable (String) async -> Value?,
+    ) async -> [String: Value] {
+        await withTaskGroup(of: (String, Value?).self) { group in
+            for key in keys {
+                group.addTask { await (key, fetch(key)) }
+            }
+            var values: [String: Value] = [:]
+            for await (key, value) in group {
+                values[key] = value
+            }
+            return values
         }
     }
 

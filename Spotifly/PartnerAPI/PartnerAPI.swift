@@ -262,17 +262,6 @@ nonisolated struct PartnerAPI: Sendable {
 
     // MARK: - Library
 
-    /// One page of the user's saved playlists.
-    ///
-    /// The page can hold **folders** as well as playlists — a library entry the app has no
-    /// screen for — so it returns fewer entities than `totalCount` claims. See
-    /// `PathfinderLibraryPage`.
-    func libraryPlaylists(offset: Int, limit: Int = LibraryFilter.pageLimit) async throws
-        -> PathfinderLibraryPage<PathfinderPlaylist>
-    {
-        try await libraryPage(filter: LibraryFilter.playlists, offset: offset, limit: limit)
-    }
-
     /// One page of the user's saved albums, in the order `sort` names, which Spotify applies to
     /// the whole list.
     func libraryAlbums(offset: Int, sort: AlbumSort = .recentlyAdded, limit: Int = LibraryFilter.pageLimit) async throws
