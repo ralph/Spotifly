@@ -37,7 +37,7 @@ mode, the way macOS apps look and behave. No web view, no Electron.
 
 🎧 **Spotify's own sound.** Spotifly plays through Soloist, Spotify's official player, so
 what you hear is what Spotify sends. Choose the quality, up to lossless, in Settings →
-Playback.
+Playback. Even out the loudness between songs, or give Spotifly an output device to itself.
 
 📱 **The remote for everything.** Spotify Connect is built in: see every device on your
 account, move playback to your phone or your speakers, and set their volume, all from the
