@@ -33,16 +33,27 @@ struct PlaybackDeviceTests {
 
     /// Until Soloist is ready, the device that plays takes a play, so a phone still plays while
     /// Soloist starts, or before it is set up.
-    @Test func `with Soloist not ready, a play goes to the active device`() {
-        #expect(model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: true, soloistReadyId: nil) == "phone")
-        #expect(model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: false, soloistReadyId: nil) == "phone")
+    @Test func `with Soloist not ready, a play goes to the active device`() throws {
+        #expect(try model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: true, soloistReadyId: nil) == "phone")
+        #expect(try model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: false, soloistReadyId: nil) == "phone")
     }
 
     @Test func `with nothing active and Soloist not set up, the play asks for Soloist`() {
         model.needsSoloist = false
         defer { model.needsSoloist = false }
 
-        #expect(model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: false, soloistReadyId: nil) == nil)
+        #expect(throws: PlaybackRefusal.soloistNotSetUp) {
+            try model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: false, soloistReadyId: nil)
+        }
+        #expect(!model.needsSoloist, "Only the window's own controls open the alert")
+        model.show(.soloistNotSetUp)
         #expect(model.needsSoloist)
+    }
+
+    /// Unlike a play, the volume never goes on to Soloist.
+    @Test func `with nothing active there is no volume to set`() async {
+        await #expect(throws: PlaybackRefusal.noActiveDevice) {
+            try await model.setVolume(percent: 40)
+        }
     }
 }
