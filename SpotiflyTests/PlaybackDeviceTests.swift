@@ -27,7 +27,9 @@ struct HiddenDeviceTests {
     }
 }
 
+/// One at a time: they share the player.
 @MainActor
+@Suite(.serialized)
 struct PlaybackDeviceTests {
     private let model = PlaybackViewModel.shared
 
@@ -55,5 +57,23 @@ struct PlaybackDeviceTests {
         await #expect(throws: PlaybackRefusal.noActiveDevice) {
             try await model.setVolume(percent: 40)
         }
+    }
+
+    /// Also when it reports the volume again that it had before the drag.
+    @Test func `a dragged volume shows until the device reports one`() async throws {
+        defer { PlayerModel.shared.apply(PlayerSnapshot()) }
+        func report(_ percent: Int) async throws {
+            let phone = Device(id: "phone", name: "Phone", type: "smartphone", isActive: true, isRestricted: false, volumePercent: percent)
+            PlayerModel.shared.apply(PlayerSnapshot(devices: [phone], activeDeviceId: "phone", clusterRevision: percent))
+            // The view model hears of it a moment later.
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        try await report(40)
+        model.setVolumeFromSlider(0.5)
+        #expect(model.sliderVolume == 0.5)
+        try await report(50)
+        try await report(40)
+        #expect(model.sliderVolume == 0.4)
     }
 }

@@ -1068,6 +1068,14 @@ final class PlaybackViewModel {
                 self?.handlePlaybackStateUpdate(state)
             }
         }
+        Task { [weak self, player] in
+            for await reported in Observations({ player.activeDevice?.volumePercent }) {
+                // For good, or the drag would show again once the device is back at the volume
+                // it had before.
+                guard let self, let dragged = draggedVolume, dragged.reportedPercent != reported else { continue }
+                draggedVolume = nil
+            }
+        }
     }
 
     /// Takes a session the client brought up on its own as this model's, rather than
