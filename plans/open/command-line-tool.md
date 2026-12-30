@@ -1,6 +1,7 @@
 # A command-line tool that controls Spotifly
 
-Status: **Open**, a draft; not agreed, nothing built. One question is open: "Searches in the recent list"
+Status: **Open**. Steps 1 and 2 are built (2026-12-30), 3 and 4 are not. One question is open, and
+needed before step 3: "Searches in the recent list"
 Components: `Spotifly/SpotiflyApp.swift`, `Spotifly/ViewModels/PlaybackViewModel.swift`,
 `Spotifly/Store/Services/SearchService.swift`, `Spotifly/Views/PreferencesView.swift`, a new
 `Spotifly/CommandLine/`, and `Casks/spotifly.rb` in the tap
@@ -16,8 +17,8 @@ now. It is for three uses:
 - **Our own tests**: start the app, do something, read the state, and measure CPU and memory
   meanwhile.
 
-The tool is the app's own executable, started through a link named `spotifly`. It sends one command
-to the running app over a local socket, prints the answer and exits.
+The tool is the app's own executable, started by a small script in the app. It sends one command to
+the running app over a local socket, prints the answer and exits.
 
 ## Problem
 
@@ -44,8 +45,14 @@ What is missing:
 
 ### One executable, two roles
 
-A new `@main` type looks at the name the process was started by. If it is `spotifly`, in lower case,
-the process is the tool, and SwiftUI never starts. Otherwise it calls `SpotiflyApp.main()`.
+A new `@main` type, `Launcher`, looks at the arguments. If the first one is a command, the process is
+the tool, and SwiftUI never starts. Otherwise it calls `SpotiflyApp.main()`. Options with a single
+dash, such as `-AppleLanguages`, come from macOS and Xcode and are for the app.
+
+The link in the PATH goes to a script, `Contents/Resources/spotifly`, which starts the executable
+inside the app. This is how Ralph's other apps do it (his `app-cli` skill, first in Heifify), and so
+are the options, the exit codes and the JSON's `schema` number. The first version linked to the
+executable and looked at the name it was started by.
 
 Why not a second executable in the bundle: it needs a target, a copy phase and its own signature in
 `release/build.sh`, which signs only the app today. With one executable, the tool and the app also
@@ -54,9 +61,8 @@ update. An app that does not know a command says so and asks for a restart of Sp
 
 Tried on 2026-12-30:
 
-- The installed, notarized app starts through a link named `spotifly`.
-- `Bundle.main` is then the folder of the link, not the app. The tool must resolve the link itself
-  to find its app, and cannot read localized texts. Its own texts are in English only.
+- Through a link to the executable, `Bundle.main` is the folder of the link, not the app. Through the
+  script it is the app. The tool's own texts are in English only.
 - A small unsigned program that links SwiftUI, AppKit and MediaPlayer took 7 ms per start, one with
   Foundation only 3 ms. The size of the app's executable does not speak against this.
 
@@ -94,12 +100,13 @@ start nothing and say that Spotifly is not running.
 | `quit` | Quits as ⌘Q does, so Soloist stops too |
 
 Every command takes `--json`. `status --json` includes the process id, for measuring. The exit code
-is 0 for success, 1 for a failure, 2 for a wrong call, and 3 when Spotifly does not run. A failure
+is 0 for success, 1 for a failure, 3 when Spotifly does not run, and 64 for a wrong call. A failure
 has a fixed code in the JSON, such as `not_signed_in`, `no_active_device` or `declined`, next to the
 text.
 
 Success means that Spotify accepted the command. The new state arrives with the next cluster report,
-so a `status` sent at once can still show the old one. A test must poll `status`.
+so a `status` sent at once can still show the old one. A test must poll `status`. Spotify accepts a
+play of an album that does not exist, too, and what played before plays on.
 
 Volume needs an active device, as the slider does. Without one the command fails with
 `no_active_device`.
@@ -108,7 +115,9 @@ Links are `open.spotify.com` addresses. `SpotifyURI.trackId(from:)` reads only t
 `SpotifyURI` needs the same for the other kinds.
 
 With these commands, the Debug build's `SPOTIFLY_DEBUG_AUTOPLAY` and `SPOTIFLY_DEBUG_PAUSE_AFTER`
-(`LoggedInLifecycleModifier`) have no use left and are removed in step 2.
+(`LoggedInLifecycleModifier`) have no use left and are removed in step 2, with
+`SPOTIFLY_DEBUG_NEXT_AFTER`, which needs the autoplay, and `SPOTIFLY_DEBUG_TRANSFER_TO`, which
+`device` replaces.
 
 ### Commands that answer
 
@@ -149,10 +158,10 @@ can follow. The choice is made in one place, after the shared fetch, and blocks 
 
 ### The link
 
-- **Homebrew**: the cask gets `binary "#{appdir}/Spotifly.app/Contents/MacOS/Spotifly", target:
-  "spotifly"`. It must not come before the release that has the tool: with 2.1.0, the link would start
-  a second Spotifly. `cask.yml` changes only the version and the checksum, so this is one commit by
-  hand in the tap, right after that release is published.
+- **Homebrew**: the cask gets `binary "#{appdir}/Spotifly.app/Contents/Resources/spotifly"`. It must
+  not come before the release that has the tool: 2.1.0 has no such script. `cask.yml` changes only
+  the version and the checksum, so this is one commit by hand in the tap, right after that release is
+  published.
 - **Settings → General**: a "Command Line" section shows where `spotifly` links to, with a button that
   creates the link. It uses `/opt/homebrew/bin` if the user can write there. Otherwise it shows the
   `sudo ln -s` command for `/usr/local/bin` to copy, since that folder belongs to root. It replaces a
@@ -183,21 +192,26 @@ One PR each, in this order:
 
 Unit tests:
 
-- [ ] Arguments become the right command, and a wrong call names what is wrong.
-- [ ] Commands and answers survive the way through JSON; an unknown command gets its error.
-- [ ] A refusal, a missing device and a missing sign-in each reach the caller with their code.
+- [x] Arguments become the right command, and a wrong call names what is wrong.
+- [x] Commands and answers survive the way through JSON; an unknown command gets its error.
+- [x] A refusal and a missing device each reach the caller with their code.
 - [ ] The window still shows a failed command in the player bar, and still only logs a refusal.
 - [ ] The tool's search leaves the page's results alone and works while the page searches.
 - [ ] The link button replaces an old Spotifly link and refuses any other file.
 
-Live, quietly, on Soloist:
+Live, quietly, on Soloist. Done with a Debug build on 2026-12-30 where ticked:
 
-- [ ] Every command once, with the window open and with it closed.
+- [x] Every command once, with the window open, and `play`, `pause` and `status` in an app the tool
+      started hidden, which shows no window. Moving playback to another device was not tried.
+- [x] `play <uri>` and `play` with Spotifly not running: it plays after 1.3 s at most, hidden. The
+      screen was locked, so whether the focus stays was not seen.
+- [ ] The same commands after closing the window.
 - [ ] `play --album` with Spotifly not running: it starts hidden, plays, and does not take the focus.
 - [ ] While a phone is active: pause and volume act on the phone, and `play <uri>` plays on Soloist.
-- [ ] Signed out, and without Soloist: clear errors, no hanging.
-- [ ] `quit` leaves no Soloist process.
-- [ ] A Debug build started beside the installed app does not take its socket.
+- [x] Without Soloist: a clear error, no hanging.
+- [ ] Signed out: the same.
+- [x] `quit` leaves no Soloist process.
+- [x] A second Debug build started beside a running one does not take its socket.
 - [ ] From an agent with its own sandbox: whether it may use the socket. Unknown so far; if not, the
       README says what to allow.
 - [ ] A release build through the Homebrew link, and through the button on a Mac without Homebrew.

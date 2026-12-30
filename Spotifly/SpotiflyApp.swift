@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 // MARK: - App
 
-@main
+/// Started by `Launcher`, unless the process is the command-line tool.
 struct SpotiflyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var windowState = WindowState()
@@ -78,6 +78,8 @@ struct SpotiflyApp: App {
     /// does not take with it (`LoggedInSession`). None in the unit-test host, where its grant
     /// would sign the developer in, and a test's revocation could sign them out.
     @State private var auth: AuthViewModel?
+    /// Held so it listens for as long as the app runs.
+    private let commandServer: CommandServer?
     @AppStorage(AppearanceMode.storageKey) private var appearanceMode: AppearanceMode = .system
 
     init() {
@@ -89,7 +91,10 @@ struct SpotiflyApp: App {
             ContainerMigration.runOnce()
             KeychainManager.clearStoredLoginOnce()
         }
-        _auth = State(initialValue: Self.hostsUnitTests ? nil : AuthViewModel())
+        let auth = Self.hostsUnitTests ? nil : AuthViewModel()
+        _auth = State(initialValue: auth)
+        commandServer = auth.flatMap(Self.commandServer(auth:))
+        commandServer?.start()
 
         // Set activation policy to regular to support media keys
         NSApplication.shared.setActivationPolicy(.regular)
@@ -97,6 +102,14 @@ struct SpotiflyApp: App {
         // Nothing reads the dashboard grant any more; this is where the last copy of it on an
         // upgraded machine gets thrown away.
         KeychainManager.purgeDashboardGrant()
+    }
+
+    /// For the command-line tool. None in the demo, which has no player.
+    private static func commandServer(auth: AuthViewModel) -> CommandServer? {
+        #if DEBUG
+            if DemoLibrary.isOn { return nil }
+        #endif
+        return CommandServer(answer: CommandRunner(auth: auth).run)
     }
 
     /// Hosting the unit tests (`TEST_HOST`), the app finds the developer's grant and Connect

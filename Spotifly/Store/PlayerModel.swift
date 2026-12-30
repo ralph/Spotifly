@@ -60,6 +60,11 @@ final class PlayerModel {
         }
     }
 
+    /// Whether the cluster has reported the devices yet.
+    var hasDevices: Bool {
+        reportedDevices != nil
+    }
+
     /// The Connect devices, each marked active by `activeDeviceId`.
     var devices: [Device] {
         (reportedDevices ?? []).map { $0.marked(active: $0.id == activeDeviceId) }

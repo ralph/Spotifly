@@ -332,17 +332,22 @@ nonisolated enum SpotifyURI {
 
     /// The track id in a `spotify:track:…` uri or an `open.spotify.com/track/…` link.
     static func trackId(from uriOrLink: String) -> String? {
-        let trimmed = uriOrLink.trimmingCharacters(in: .whitespacesAndNewlines)
+        uri(from: uriOrLink).flatMap { id(from: $0, kind: "track") }
+    }
 
-        if trimmed.hasPrefix("spotify:track:") {
-            return String(trimmed.dropFirst("spotify:track:".count))
+    /// The uri in a `spotify:…` uri or an `open.spotify.com` link, which can name a language
+    /// first (`/intl-de/album/…`) and ends in a share token (`?si=…`).
+    static func uri(from uriOrLink: String) -> String? {
+        let trimmed = uriOrLink.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("spotify:") {
+            return id(from: trimmed) == nil ? nil : trimmed
         }
 
-        guard let range = trimmed.range(of: "open.spotify.com/track/") else { return nil }
-        // Everything up to the query string, which carries `?si=` share tokens, or a fragment
-        // or a trailing path.
-        let id = trimmed[range.upperBound...].prefix { $0 != "?" && $0 != "/" && $0 != "#" }
-        return id.isEmpty ? nil : String(id)
+        guard let url = URL(string: trimmed), url.host() == "open.spotify.com" else { return nil }
+        let path = url.pathComponents.drop { $0 == "/" || $0.hasPrefix("intl-") }
+        guard path.count == 2, let kind = path.first, pagedKinds.contains(Substring(kind)), let id = path.last
+        else { return nil }
+        return "spotify:\(kind):\(id)"
     }
 
     /// A `spotify:<kind>:<id>` uri's kind and id, or nil for any other shape.

@@ -131,7 +131,7 @@ struct SpeakerRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 Task {
-                    _ = await deviceService.transferPlayback(to: device)
+                    try? await deviceService.transferPlayback(to: device)
                 }
             } label: {
                 HStack(spacing: 12) {

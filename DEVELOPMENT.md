@@ -76,17 +76,34 @@ binary directly to read it, and filter by module — `AGENTS.md` lists the prefi
 "$(xcodebuild -scheme Spotifly -showBuildSettings 2>/dev/null | awk '/ BUILT_PRODUCTS_DIR /{print $3}')/Spotifly.app/Contents/MacOS/Spotifly" 2>&1 | grep -E 'Soloist|SpircController'
 ```
 
+### The command-line tool
+
+Started with a command, the app's executable is the command-line tool instead
+(`Spotifly/CommandLine/`). A script in the app, `Contents/Resources/spotifly`, starts it, and a link
+in your PATH goes to the script. It controls the running app, so playback can be tested without the UI:
+
+```bash
+ln -s "<the build>/Spotifly.app/Contents/Resources/spotifly" ~/.local/bin/spotifly
+spotifly play https://open.spotify.com/album/4m2880jivSbbyEGAKfITCa
+spotifly status --json
+```
+
+`spotifly --help` lists the commands. A command that worked was accepted by Spotify, and its effect
+shows a moment later, so a test polls `status`. That also names the process id, for measuring. The
+first Spotifly to start answers, and one started beside it does not.
+
+`SpotiflyTests/test-cli.sh <the build>/Spotifly.app` tests the script and the tool's own part. It
+reaches no running Spotifly.
+
+### Debug switches
+
 Debug builds also read a few environment variables that drive playback without the UI:
 
 | Variable | Effect |
 |---|---|
-| `SPOTIFLY_DEBUG_AUTOPLAY=1` | Plays a fixed album about 5 s after launch; a `spotify:` uri instead of `1` plays that |
-| `SPOTIFLY_DEBUG_PAUSE_AFTER=<s>` | With autoplay: pauses after that long, resumes 6 s later |
-| `SPOTIFLY_DEBUG_NEXT_AFTER=<s>` | With autoplay: skips twice, that far apart |
 | `SPOTIFLY_DEBUG_QUEUE_AFTER=<s>` | Queues a track, then an album |
 | `SPOTIFLY_DEBUG_OPEN=<uri>` | Opens a `spotify:album:`, `spotify:artist:` or `spotify:playlist:` page, for an id nothing in the app leads to |
 | `SPOTIFLY_DEBUG_DEVICE_ID=<id>` | Registers the hidden device under another id, so a second instance is a second controller |
-| `SPOTIFLY_DEBUG_TRANSFER_TO=<name>` with `SPOTIFLY_DEBUG_TRANSFER_TO_AFTER=<s>` | Hands playback to the named device |
 | `SPOTIFLY_DEBUG_REINIT_AFTER=<s>` | Rebuilds the session as Speakers → Reconnect does, and logs the bar's track before and after |
 | `SPOTIFLY_DEBUG_RESUME_AFTER=<s>` | Presses Play, as the bar's button does: a resume on the active device, or with none, a transfer of the last playback to Soloist |
 | `SPOTIFLY_DEBUG_DEMO=<folder>` | Signs in to the invented library in `<folder>`, normally `demo/`, with no account, no network and no Soloist: the README's screenshots. See below |
