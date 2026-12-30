@@ -17,8 +17,8 @@ now. It is for three uses:
 - **Our own tests**: start the app, do something, read the state, and measure CPU and memory
   meanwhile.
 
-The tool is the app's own executable, started through a link named `spotifly`. It sends one command
-to the running app over a local socket, prints the answer and exits.
+The tool is the app's own executable, started by a small script in the app. It sends one command to
+the running app over a local socket, prints the answer and exits.
 
 ## Problem
 
@@ -45,8 +45,14 @@ What is missing:
 
 ### One executable, two roles
 
-A new `@main` type looks at the name the process was started by. If it is `spotifly`, in lower case,
-the process is the tool, and SwiftUI never starts. Otherwise it calls `SpotiflyApp.main()`.
+A new `@main` type, `Launcher`, looks at the arguments. If the first one is a command, the process is
+the tool, and SwiftUI never starts. Otherwise it calls `SpotiflyApp.main()`. Options with a single
+dash, such as `-AppleLanguages`, come from macOS and Xcode and are for the app.
+
+The link in the PATH goes to a script, `Contents/Resources/spotifly`, which starts the executable
+inside the app. This is how Ralph's other apps do it (his `app-cli` skill, first in Heifify), and so
+are the options, the exit codes and the JSON's `schema` number. The first version linked to the
+executable and looked at the name it was started by.
 
 Why not a second executable in the bundle: it needs a target, a copy phase and its own signature in
 `release/build.sh`, which signs only the app today. With one executable, the tool and the app also
@@ -55,9 +61,8 @@ update. An app that does not know a command says so and asks for a restart of Sp
 
 Tried on 2026-12-30:
 
-- The installed, notarized app starts through a link named `spotifly`.
-- `Bundle.main` is then the folder of the link, not the app. The tool must resolve the link itself
-  to find its app, and cannot read localized texts. Its own texts are in English only.
+- Through a link to the executable, `Bundle.main` is the folder of the link, not the app. Through the
+  script it is the app. The tool's own texts are in English only.
 - A small unsigned program that links SwiftUI, AppKit and MediaPlayer took 7 ms per start, one with
   Foundation only 3 ms. The size of the app's executable does not speak against this.
 
@@ -95,7 +100,7 @@ start nothing and say that Spotifly is not running.
 | `quit` | Quits as ⌘Q does, so Soloist stops too |
 
 Every command takes `--json`. `status --json` includes the process id, for measuring. The exit code
-is 0 for success, 1 for a failure, 2 for a wrong call, and 3 when Spotifly does not run. A failure
+is 0 for success, 1 for a failure, 3 when Spotifly does not run, and 64 for a wrong call. A failure
 has a fixed code in the JSON, such as `not_signed_in`, `no_active_device` or `declined`, next to the
 text.
 
@@ -153,10 +158,10 @@ can follow. The choice is made in one place, after the shared fetch, and blocks 
 
 ### The link
 
-- **Homebrew**: the cask gets `binary "#{appdir}/Spotifly.app/Contents/MacOS/Spotifly", target:
-  "spotifly"`. It must not come before the release that has the tool: with 2.1.0, the link would start
-  a second Spotifly. `cask.yml` changes only the version and the checksum, so this is one commit by
-  hand in the tap, right after that release is published.
+- **Homebrew**: the cask gets `binary "#{appdir}/Spotifly.app/Contents/Resources/spotifly"`. It must
+  not come before the release that has the tool: 2.1.0 has no such script. `cask.yml` changes only
+  the version and the checksum, so this is one commit by hand in the tap, right after that release is
+  published.
 - **Settings → General**: a "Command Line" section shows where `spotifly` links to, with a button that
   creates the link. It uses `/opt/homebrew/bin` if the user can write there. Otherwise it shows the
   `sudo ln -s` command for `/usr/local/bin` to copy, since that folder belongs to root. It replaces a

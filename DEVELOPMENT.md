@@ -78,11 +78,12 @@ binary directly to read it, and filter by module — `AGENTS.md` lists the prefi
 
 ### The command-line tool
 
-Started through a link named `spotifly`, the app's executable is the command-line tool instead
-(`Spotifly/CommandLine/`). It controls the running app, so playback can be tested without the UI:
+Started with a command, the app's executable is the command-line tool instead
+(`Spotifly/CommandLine/`). A script in the app, `Contents/Resources/spotifly`, starts it, and a link
+in your PATH goes to the script. It controls the running app, so playback can be tested without the UI:
 
 ```bash
-ln -s "<the build>/Spotifly.app/Contents/MacOS/Spotifly" ~/bin/spotifly
+ln -s "<the build>/Spotifly.app/Contents/Resources/spotifly" ~/.local/bin/spotifly
 spotifly play https://open.spotify.com/album/4m2880jivSbbyEGAKfITCa
 spotifly status --json
 ```
@@ -90,6 +91,9 @@ spotifly status --json
 `spotifly --help` lists the commands. A command that worked was accepted by Spotify, and its effect
 shows a moment later, so a test polls `status`. That also names the process id, for measuring. The
 first Spotifly to start answers, and one started beside it does not.
+
+`SpotiflyTests/test-cli.sh <the build>/Spotifly.app` tests the script and the tool's own part. It
+reaches no running Spotifly.
 
 ### Debug switches
 

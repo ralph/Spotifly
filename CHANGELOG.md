@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **`spotifly` in a shell controls the running app**: play (a URI or a link too), pause, next, previous, seek, volume, shuffle, repeat, the queue, the Connect devices, what plays now, and quit. `--json` prints the answer for scripts, with fixed error codes. `play` starts Spotifly, hidden, if it does not run. The tool is the app's own executable, started through a link named `spotifly`, and talks to the app over a socket file only this user can reach. The link is made by hand for now (`DEVELOPMENT.md`). Live-tested on 2026-12-30 on Soloist. Plan: `plans/open/command-line-tool.md`, steps 1 and 2.
+- **`spotifly` in a shell controls the running app**: play (a URI or a link too), pause, next, previous, seek, volume, shuffle, repeat, the queue, the Connect devices, what plays now, and quit. `--json` prints the answer for scripts, with fixed error codes and a `schema` number. `play` starts Spotifly, hidden, if it does not run. The tool is the app's own executable, started by a script in the app (`Contents/Resources/spotifly`), and talks to the app over a socket file only this user can reach. The link is made by hand for now (`DEVELOPMENT.md`). Live-tested on 2026-12-30 on Soloist. Plan: `plans/open/command-line-tool.md`, steps 1 and 2.
 
 ### Changed
 - **Long playlists open with less work on the main thread.** A row's id is written as hex digit by digit instead of through `String(format:)` for each byte. The answer with the rows is decoded once instead of three times, and off the main thread.

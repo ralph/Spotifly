@@ -1,0 +1,6 @@
+#!/bin/bash
+# The `spotifly` command. Link to this file from a folder in your PATH, not to the app's executable:
+# through a link, the executable does not find its app.
+script=$(/usr/bin/readlink -f "$0")
+[ $# -eq 0 ] && set -- --help
+exec "${script%/Resources/*}/MacOS/Spotifly" "$@"

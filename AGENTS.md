@@ -115,8 +115,9 @@ The app uses a normalized state store pattern (similar to Pinia/Redux) for data 
   the account and clears its credentials at logout
 
 **Command-line tool** (`CommandLine/`)
-- The app's executable, started as `spotifly`, sends one `ToolCommand` to the running app over a
-  socket and prints the `ToolAnswer`. `CommandRunner` does the commands, through the functions of
+- The app's executable, started with a command (`Launcher`), sends one `ToolCommand` to the running
+  app over a socket and prints the `ToolAnswer`. In a shell it is the script
+  `Contents/Resources/spotifly`; a link goes there, never to the executable. `CommandRunner` does the commands, through the functions of
   `PlaybackViewModel` that throw: a failure goes to the caller, not to the player bar
 
 **Entities** (`Store/Entities.swift`)

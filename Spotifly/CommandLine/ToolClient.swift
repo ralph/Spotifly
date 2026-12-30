@@ -1,47 +1,35 @@
 //
-//  CommandLineTool.swift
+//  ToolClient.swift
 //  Spotifly
 //
-//  The app's executable as `spotifly` in a shell, and where the process starts.
+//  The app's executable as `spotifly` in a shell.
 //
 
 import Foundation
-import SwiftUI
-
-/// Where the process starts: as the command-line tool or as the app, by the name it was started
-/// under. One executable for both, so they are one version and need one signature.
-@main
-enum EntryPoint {
-    static func main() {
-        let arguments = CommandLine.arguments
-        // The app's own name is written with a capital S. Its link in a shell is not.
-        if let name = arguments.first?.split(separator: "/").last, name == "spotifly" {
-            exit(CommandLineTool.run(Array(arguments.dropFirst())))
-        }
-        SpotiflyApp.main()
-    }
-}
 
 /// `spotifly` in a shell: sends the running app one command and prints its answer
-/// (`ToolCommand.usage`).
-///
-/// In English only: `Bundle.main` is the folder of the link here, so the app's texts are out of
-/// reach.
-enum CommandLineTool {
+/// (`ToolCommand.usage`), in English only.
+enum ToolClient {
     private enum ExitCode {
-        static let done: Int32 = 0
-        static let failed: Int32 = 1
-        static let wrongCall: Int32 = 2
+        static let done = EXIT_SUCCESS
+        static let failed = EXIT_FAILURE
+        static let wrongCall = EX_USAGE
         static let notRunning: Int32 = 3
     }
 
     static func run(_ given: [String]) -> Int32 {
-        let options = given.filter { $0.hasPrefix("--") }
-        let arguments = given.filter { !$0.hasPrefix("--") }
+        // Not every dash is an option: `volume -10`.
+        let options = given.filter { $0.hasPrefix("--") || $0 == "-h" }
+        let arguments = given.filter { !options.contains($0) }
         let asJSON = options.contains("--json")
 
-        if options.contains("--help") || arguments == ["help"] {
+        if options.contains("--help") || options.contains("-h") || arguments == ["help"] {
             print(ToolCommand.usage)
+            return ExitCode.done
+        }
+        if options.contains("--version") {
+            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+            print("spotifly \(DeviceInfo.appVersion) (\(build))")
             return ExitCode.done
         }
 
@@ -64,12 +52,13 @@ enum CommandLineTool {
         }
     }
 
-    /// JSON goes to standard output whatever it says; as text, an error goes to standard error.
+    /// JSON goes to standard output whatever it says, on one line for a program and indented for a
+    /// person; as text, an error goes to standard error.
     private static func show(_ answer: ToolAnswer, asJSON: Bool) {
         if asJSON {
-            print(answer.json)
+            print(answer.json(indented: isatty(STDOUT_FILENO) == 1))
         } else if let text = answer.text {
-            fputs(text + "\n", answer.ok ? stdout : stderr)
+            fputs(answer.ok ? "\(text)\n" : "spotifly: \(text)\n", answer.ok ? stdout : stderr)
         }
     }
 
@@ -88,14 +77,9 @@ enum CommandLineTool {
     /// Starts the app this executable belongs to, hidden and behind the others, and connects
     /// once it listens.
     private static func launch() throws -> LocalSocket {
-        // Contents/MacOS/Spotifly, whatever link led here.
-        let app = Bundle.main.executableURL?.resolvingSymlinksInPath()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        guard let app, app.pathExtension == "app" else { throw ToolAnswer.Failure.notRunning }
-
         // Right after a quit, macOS still takes the app for running and refuses.
         var tries = 1
-        while try !open(app) {
+        while try !open(Bundle.main.bundleURL) {
             guard tries < 10 else { throw ToolAnswer.Failure(code: "failed", message: "Spotifly could not be started") }
             tries += 1
             usleep(200_000)

@@ -53,8 +53,13 @@ nonisolated enum ToolCommand: Codable, Equatable, Sendable {
     spotifly status                  Show what plays
     spotifly quit
 
-    --json prints the answer as JSON. Playing starts Spotifly if it does not run.
-    Exit codes: 0 done, 1 failed, 2 wrong call, 3 Spotifly does not run.
+    Playing starts Spotifly if it does not run.
+
+    --json                           Print the answer as one JSON object
+    --version
+    -h, --help
+
+    Exit codes: 0 done, 1 failed, 3 Spotifly does not run, 64 wrong call.
     """
 }
 

@@ -1,4 +1,4 @@
-# The unit tests, on every pull request and every push to main. A release runs them too.
+# The unit tests and the command-line tool's, on every pull request and every push to main. A release runs them too.
 name: Test
 
 on:
@@ -26,4 +26,6 @@ jobs:
         run: |
           xcodebuild test -project Spotifly.xcodeproj -scheme Spotifly -configuration Debug \
             -destination 'platform=macOS' -only-testing:SpotiflyTests \
-            GENERATE_INFOPLIST_FILE=YES CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath build/test GENERATE_INFOPLIST_FILE=YES CODE_SIGNING_ALLOWED=NO
+      - name: Test the command-line tool
+        run: SpotiflyTests/test-cli.sh build/test/Build/Products/Debug/Spotifly.app

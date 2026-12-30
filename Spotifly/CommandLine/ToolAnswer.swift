@@ -10,6 +10,9 @@ import Foundation
 /// The app's answer to a `ToolCommand`. Without an error, the command was done; a command that
 /// changes what plays has been taken by Spotify, and shows in the next `status` or the one after.
 nonisolated struct ToolAnswer: Codable, Equatable, Sendable {
+    /// The JSON is an interface for scripts and agents: raise this before a key is changed or
+    /// removed. A new key is fine.
+    var schema = 1
     var ok = true
     var error: Failure?
     var status: Status?
@@ -92,9 +95,10 @@ nonisolated struct ToolAnswer: Codable, Equatable, Sendable {
 // MARK: - Printing
 
 nonisolated extension ToolAnswer {
-    var json: String {
+    func json(indented: Bool) -> String {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        if indented { encoder.outputFormatting.insert(.prettyPrinted) }
         encoder.keyEncodingStrategy = .convertToSnakeCase
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }

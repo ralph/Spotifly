@@ -59,6 +59,17 @@ struct ToolCommandTests {
     }
 }
 
+struct LauncherTests {
+    /// macOS and Xcode start the app with options of their own, or with none.
+    @Test(arguments: [
+        ([], false), (["-AppleLanguages", "(de)"], false), (["-soloistVolume", "0"], false),
+        (["play"], true), (["typo"], true), (["--help"], true), (["-h"], true),
+    ] as [([String], Bool)])
+    func `only a command keeps the app closed`(arguments: [String], isCommand: Bool) {
+        #expect(Launcher.isCommand(arguments) == isCommand)
+    }
+}
+
 struct SpotifyLinkTests {
     @Test func `a link names the uri it leads to`() {
         #expect(SpotifyURI.uri(from: "https://open.spotify.com/album/4u8aQo4fvnjCiQGQcITG85?si=abc") == "spotify:album:4u8aQo4fvnjCiQGQcITG85")
@@ -107,12 +118,7 @@ struct ToolAnswerTests {
     @Test func `JSON is written with fixed names`() {
         var answer = ToolAnswer()
         answer.volume = 40
-        #expect(answer.json == """
-        {
-          "ok" : true,
-          "volume" : 40
-        }
-        """)
+        #expect(answer.json(indented: false) == #"{"ok":true,"schema":1,"volume":40}"#)
     }
 }
 

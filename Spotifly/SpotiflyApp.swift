@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 // MARK: - App
 
-/// Started by `EntryPoint`, unless the process is the command-line tool.
+/// Started by `Launcher`, unless the process is the command-line tool.
 struct SpotiflyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var windowState = WindowState()
