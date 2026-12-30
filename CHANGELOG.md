@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Long playlists open with less work on the main thread.** A row's id is written as hex digit by digit instead of through `String(format:)` for each byte.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added

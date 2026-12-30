@@ -9,6 +9,17 @@ import Foundation
 @testable import Spotifly
 import Testing
 
+struct HexStringTests {
+    /// Two lowercase digits for every value a byte can have, as `%02x` writes them.
+    @Test func `every byte is two lowercase hex digits`() {
+        let all = Data(0 ... 255)
+
+        #expect(all.hexString == all.map { String(format: "%02x", $0) }.joined())
+        #expect(Data().hexString.isEmpty)
+        #expect(all[250...].hexString == "fafbfcfdfeff")
+    }
+}
+
 /// The id form spclient addresses entities by.
 struct SpotifyGIDTests {
     @Test func `a base62 id becomes the hex gid spclient expects`() {

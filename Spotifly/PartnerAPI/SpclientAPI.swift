@@ -1023,7 +1023,17 @@ nonisolated enum SpotifyGID {
 
 extension Data {
     /// The bytes as lowercase hex: how spclient writes a gid, and how pathfinder writes a row id.
+    ///
+    /// Digit by digit rather than through `String(format:)`: every row of a playlist has its id
+    /// written this way, on the main actor.
     nonisolated var hexString: String {
-        map { String(format: "%02x", $0) }.joined()
+        let digits = Array("0123456789abcdef".utf8)
+        var hex: [UInt8] = []
+        hex.reserveCapacity(count * 2)
+        for byte in self {
+            hex.append(digits[Int(byte >> 4)])
+            hex.append(digits[Int(byte & 0x0F)])
+        }
+        return String(decoding: hex, as: UTF8.self)
     }
 }
