@@ -288,3 +288,15 @@ nonisolated struct PlaylistRows: Decodable, Sendable {
         }
     }
 }
+
+/// A playlist read whole, in one pass over the answer: the rootlist's details for one playlist,
+/// with its rows beside them.
+nonisolated struct PlaylistRead: Decodable, Sendable {
+    let details: RootlistPage.Details
+    let rows: PlaylistRows
+
+    init(from decoder: any Decoder) throws {
+        details = try RootlistPage.Details(from: decoder)
+        rows = try PlaylistRows(from: decoder)
+    }
+}
