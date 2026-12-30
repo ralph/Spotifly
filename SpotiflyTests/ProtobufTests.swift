@@ -71,4 +71,37 @@ struct ProtobufTests {
         #expect(fields.count == 1)
         #expect(fields[0].value == 42)
     }
+
+    /// A payload is a slice of the message around it, and so is a payload inside it.
+    @Test func `messages nested in messages are read at their own place`() {
+        let data = ProtobufWriter.message {
+            $0.string(field: 1, "before")
+            $0.message(field: 2) {
+                $0.varint(field: 1, 7)
+                $0.message(field: 2) {
+                    $0.string(field: 1, "inner")
+                    $0.varint(field: 2, 300)
+                }
+                $0.string(field: 3, "")
+            }
+            $0.string(field: 3, "after")
+        }
+
+        let fields = ProtobufReader.fields(in: data)
+        let outer = fields[1].fields
+        let inner = outer[1].fields
+
+        #expect(fields.map(\.number) == [1, 2, 3])
+        #expect(outer.map(\.number) == [1, 2, 3])
+        #expect(outer[0].value == 7)
+        #expect(inner[0].string == "inner")
+        #expect(inner[1].value == 300)
+        #expect(outer[2].bytes.isEmpty)
+        #expect(fields[2].string == "after")
+    }
+
+    @Test func `a varint that never ends, or a length past any message, ends the message`() {
+        #expect(ProtobufReader.fields(in: Data([0x08] + [UInt8](repeating: 0xFF, count: 12))).isEmpty)
+        #expect(ProtobufReader.fields(in: Data([0x12] + [UInt8](repeating: 0xFF, count: 9) + [0x01])).isEmpty)
+    }
 }

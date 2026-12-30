@@ -95,7 +95,8 @@ nonisolated struct ProtobufField {
     let wireType: Int
     /// A varint, or the raw little-endian bits of a fixed-width field.
     let value: UInt64
-    /// A length-delimited payload; empty for every other wire type.
+    /// A length-delimited payload; empty for every other wire type. A slice of the message it was
+    /// read from: its indices do not start at zero, and it keeps that message's bytes alive.
     let bytes: Data
 
     var bool: Bool {
@@ -142,57 +143,32 @@ extension [ProtobufField] {
 /// truncated message and a finished one are the same thing to every caller here.
 nonisolated enum ProtobufReader {
     /// Every field of a message, in wire order.
+    ///
+    /// Read in place: a payload is a slice of `data`, not a copy, as a cluster nests messages
+    /// five deep and each level would copy everything below it again.
     static func fields(in data: Data) -> [ProtobufField] {
-        let bytes = [UInt8](data)
+        let bytes = data.span
         var index = 0
         var fields: [ProtobufField] = []
 
-        func readVarint() -> UInt64? {
-            var result: UInt64 = 0
-            var shift: UInt64 = 0
-            while index < bytes.count {
-                let byte = bytes[index]
-                index += 1
-                result |= UInt64(byte & 0x7F) << shift
-                if byte & 0x80 == 0 {
-                    return result
-                }
-                shift += 7
-                if shift > 63 {
-                    return nil
-                }
-            }
-            return nil
-        }
-
-        func readFixed(_ width: Int) -> UInt64? {
-            guard bytes.count - index >= width else { return nil }
-            var result: UInt64 = 0
-            for offset in 0 ..< width {
-                result |= UInt64(bytes[index + offset]) << (8 * UInt64(offset))
-            }
-            index += width
-            return result
-        }
-
-        while let tag = readVarint() {
+        while let tag = readVarint(bytes, at: &index) {
             let number = Int(tag >> 3)
             guard number > 0 else { break }
 
             switch tag & 0x07 {
             case 0:
-                guard let value = readVarint() else { return fields }
+                guard let value = readVarint(bytes, at: &index) else { return fields }
                 fields.append(ProtobufField(number: number, wireType: 0, value: value, bytes: Data()))
             case 1:
-                guard let value = readFixed(8) else { return fields }
+                guard let value = readFixed(8, bytes, at: &index) else { return fields }
                 fields.append(ProtobufField(number: number, wireType: 1, value: value, bytes: Data()))
             case 2:
-                guard let length = readVarint(), length <= UInt64(bytes.count - index) else { return fields }
-                let end = index + Int(length)
-                fields.append(ProtobufField(number: number, wireType: 2, value: 0, bytes: Data(bytes[index ..< end])))
-                index = end
+                guard let length = readVarint(bytes, at: &index), length <= UInt64(bytes.count - index) else { return fields }
+                let start = data.startIndex + index
+                fields.append(ProtobufField(number: number, wireType: 2, value: 0, bytes: data[start ..< start + Int(length)]))
+                index += Int(length)
             case 5:
-                guard let value = readFixed(4) else { return fields }
+                guard let value = readFixed(4, bytes, at: &index) else { return fields }
                 fields.append(ProtobufField(number: number, wireType: 5, value: value, bytes: Data()))
             default:
                 // Groups (3, 4) are long gone from proto3 and nothing here emits them.
@@ -200,6 +176,34 @@ nonisolated enum ProtobufReader {
             }
         }
         return fields
+    }
+
+    private static func readVarint(_ bytes: Span<UInt8>, at index: inout Int) -> UInt64? {
+        var result: UInt64 = 0
+        var shift: UInt64 = 0
+        while index < bytes.count {
+            let byte = bytes[index]
+            index += 1
+            result |= UInt64(byte & 0x7F) << shift
+            if byte & 0x80 == 0 {
+                return result
+            }
+            shift += 7
+            if shift > 63 {
+                return nil
+            }
+        }
+        return nil
+    }
+
+    private static func readFixed(_ width: Int, _ bytes: Span<UInt8>, at index: inout Int) -> UInt64? {
+        guard bytes.count - index >= width else { return nil }
+        var result: UInt64 = 0
+        for offset in 0 ..< width {
+            result |= UInt64(bytes[index + offset]) << (8 * UInt64(offset))
+        }
+        index += width
+        return result
     }
 
     /// The bytes of the first occurrence of a length-delimited field, if present.

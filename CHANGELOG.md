@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Long playlists open with less work on the main thread.** A row's id is written as hex digit by digit instead of through `String(format:)` for each byte. The answer with the rows is decoded once instead of three times, and off the main thread.
+- **What another device plays is read with less memory.** Protobuf messages, such as the cluster update after each change of playback and the library's saved items, are read in place instead of being copied at every level.
 
 ## [2.1.0] - 2026-12-22
 
