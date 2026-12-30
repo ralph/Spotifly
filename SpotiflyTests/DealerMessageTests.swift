@@ -62,6 +62,47 @@ struct DealerMessageTests {
         )
     }
 
+    /// 400,000 bytes, more than the 256 KB the output was once cut off at. Fixture from
+    /// `yes cluster | head -c 400000 | gzip -n -9 | base64`.
+    @Test func `a large gzipped payload is inflated whole`() throws {
+        let message = try decode(gzippedPush(Self.largeGzip))
+
+        let payload = DealerConnection.payloadData(from: message, headers: message.headers)
+
+        #expect(payload == Data(String(repeating: "cluster\n", count: 50000).utf8))
+    }
+
+    /// Half a payload would be read as a cluster with fewer tracks or devices.
+    @Test func `a gzipped payload that ends early is refused`() throws {
+        let gzip = try #require(Data(base64Encoded: Self.largeGzip))
+        let message = try decode(gzippedPush(gzip.prefix(gzip.count / 2).base64EncodedString()))
+
+        #expect(DealerConnection.payloadData(from: message, headers: message.headers) == nil)
+    }
+
+    private func gzippedPush(_ payload: String) -> String {
+        """
+        {
+          "type": "message",
+          "uri": "hm://connect-state/v1/cluster",
+          "headers": {"Transfer-Encoding": "gzip"},
+          "payloads": ["\(payload)"]
+        }
+        """
+    }
+
+    private static let largeGzip = """
+    H4sIAAAAAAACA+3FoQ0AMAgAMM+bBIfaxv+7AteaZs99dSJt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt27Zt\
+    27Zt27Zt27Zt27Zt27Zt2178A7Qx5iWAGgYA
+    """
+
     /// librespot accepts a raw byte array here too, so neither form may throw.
     @Test func `a payload sent as a byte array is accepted`() throws {
         let json = """

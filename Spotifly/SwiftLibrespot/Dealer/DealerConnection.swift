@@ -316,31 +316,27 @@ public actor DealerConnection {
         }
     }
 
-    /// Gunzips a cluster push.
+    /// Gunzips a cluster push, whatever its size. Nil if the stream ends early.
     private nonisolated static func decompressGzipData(_ data: Data) -> Data? {
         guard data.count > 18, data[0] == 0x1F, data[1] == 0x8B else {
             return data.isEmpty ? nil : data
         }
 
-        // Stream through the Compression framework in chunks; a fixed output
-        // estimate breaks on larger cluster states.
-        let destinationCapacity = 256 * 1024
-        var destination = Data(count: destinationCapacity)
-        let result = destination.withUnsafeMutableBytes { dstPtr -> Int in
-            data.withUnsafeBytes { srcPtr -> Int in
-                compression_decode_buffer(
-                    dstPtr.bindMemory(to: UInt8.self).baseAddress!,
-                    destinationCapacity,
-                    srcPtr.bindMemory(to: UInt8.self).baseAddress!.advanced(by: 10),
-                    data.count - 18,
-                    nil,
-                    COMPRESSION_ZLIB,
-                )
+        // The deflate stream lies between a header of 10 bytes and a trailer of 8.
+        var deflated = data.dropFirst(10).dropLast(8)
+        var inflated = Data()
+        do {
+            let filter = try InputFilter(.decompress, using: .zlib) { (count: Int) -> Data? in
+                defer { deflated = deflated.dropFirst(count) }
+                return deflated.prefix(count)
             }
+            while let chunk = try filter.readData(ofLength: 64 * 1024), !chunk.isEmpty {
+                inflated.append(chunk)
+            }
+        } catch {
+            return nil
         }
-
-        guard result > 0 else { return nil }
-        return destination.prefix(result)
+        return inflated.isEmpty ? nil : inflated
     }
 
     /// Answers a server request as handled.
