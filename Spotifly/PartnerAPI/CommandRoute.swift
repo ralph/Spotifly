@@ -20,7 +20,7 @@ nonisolated struct CommandRoute: Sendable {
         switch command.endpoint {
         case .resume where !isActive:
             // Hands Soloist the last playback, which the bar mirrors, so it plays from there.
-            try await api.transferPlayback(from: from, to: to)
+            try await api.transferPlayback(from: from, to: to, playing: true)
         case .skipPrev:
             do {
                 try await api.sendCommand(command, from: from, to: to)

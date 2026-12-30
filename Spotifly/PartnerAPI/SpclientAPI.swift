@@ -297,7 +297,8 @@ nonisolated struct SpclientAPI: Sendable {
     /// `POST /connect-state/v1/connect/transfer/from/{from}/to/{to}`, the call
     /// librespot makes (`SpClient::transfer`). Its own path again, beside
     /// volume rather than among the player commands, and no body in the plain
-    /// case — librespot passes `None` for the optional `TransferRequest`.
+    /// case — librespot passes `None` for the optional `TransferRequest`. What
+    /// was paused then stays paused; `playing` starts it.
     ///
     /// **The backend does not check `from`**: naming the same device on both
     /// sides pulls playback to it from whichever device holds it, which is how
@@ -308,11 +309,11 @@ nonisolated struct SpclientAPI: Sendable {
     /// have worked: the only token this app holds comes from the desktop client
     /// id, and that id is answered with 429 by every Web API endpoint — see
     /// `KeymasterAuth.clientId`.
-    func transferPlayback(from: String, to: String) async throws {
+    func transferPlayback(from: String, to: String, playing: Bool = false) async throws {
         try await send(
             method: "POST",
             path: "connect-state/v1/connect/transfer/from/\(from)/to/\(to)",
-            encoded: nil,
+            encoded: playing ? Data(#"{"transfer_options":{"restore_paused":"resume"}}"#.utf8) : nil,
         )
     }
 

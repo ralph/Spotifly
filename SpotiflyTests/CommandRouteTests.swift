@@ -47,6 +47,16 @@ struct CommandRouteTests {
         #expect(sent.values == ["/connect-state/v1/connect/transfer/from/me/to/soloist"])
     }
 
+    /// Handed over as it is, a playback paused last stays paused.
+    @Test func `with nobody active, play starts a paused playback`() async throws {
+        let sent = Recorder<Data>()
+        try await Self.idle.send(.resume, with: spclientAPI { request in
+            sent.record(request.httpBody ?? Data())
+            return (Data("{}".utf8), httpResponse(200))
+        })
+        try expectMatch(sent.values.last, #"{"transfer_options":{"restore_paused":"resume"}}"#)
+    }
+
     @Test func `previous on the first track goes to its start`() async throws {
         let sent = Recorder<String>()
         let api = spclient(refusing: ["skip_prev": "skip_to_prev_restricted no_prev_track"], recording: sent)
