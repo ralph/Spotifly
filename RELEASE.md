@@ -70,7 +70,8 @@ the certificates it accepts. After a new certificate, archive and export once in
 ## What is released
 
 - `Spotifly-X.Y.Z.zip` on `ralph/Spotifly`, which the cask and the website link to.
-- arm64 only, the standard with the macOS 27 SDK.
+- arm64 only, set in the project (`ARCHS`): macOS 26 also runs on Intel Macs, so Xcode would
+  build for both, but Soloist exists for Apple silicon only.
 - Signed with Developer ID, with the hardened runtime, notarized and stapled.
 - Not sandboxed: a sandboxed app cannot start Spotify's Soloist
   (`plans/done/soloist-playback.md`). Soloist itself is not in the zip; the app downloads it.

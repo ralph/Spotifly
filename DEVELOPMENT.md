@@ -40,7 +40,7 @@ and Spotify Connect — it speaks itself, in Swift.
 ## Prerequisites
 
 - Xcode 27 or later, for the macOS 27 SDK
-- macOS 27 or later
+- A Mac with Apple silicon. The app runs on macOS 26 and later; Xcode 27.3 needs 26.6
 - A Spotify Premium account, and a key from Spotify's Soloist dashboard for Settings →
   Playback, to play on this Mac
 

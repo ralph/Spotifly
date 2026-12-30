@@ -7,8 +7,9 @@ Spotify client for macOS (and maybe later iPad and iOS).
 - **Language**: Swift 6 language mode with strict concurrency, built with Xcode 27. The app
   target defaults to `@MainActor` isolation (`SWIFT_DEFAULT_ACTOR_ISOLATION`), so a type
   used off the main actor, or from the test target, needs `nonisolated`
-- **Target Platforms**: Latest Apple OSes only — macOS 27 is the deployment target (iOS and
-  visionOS are listed at 27 too)
+- **Target Platforms**: macOS 26 and later, on Apple silicon only, as Soloist is. It is built
+  with the macOS 27 SDK, so an API new in 27 needs an `#available` check (iOS and visionOS are
+  listed at 27)
 - **UI Framework**: SwiftUI
 - **Playback and Spotify Connect**: Spotify's Soloist plays, run as a child process by
   `Spotifly/Soloist/SoloistEngine.swift` and set up in Settings → Playback with a key from
@@ -20,7 +21,7 @@ Spotify client for macOS (and maybe later iPad and iOS).
 ## Development Guidelines
 
 - Use Swift's strict concurrency features (`Sendable`, `@MainActor`, async/await)
-- No backwards compatibility needed - target only the latest OS versions
+- No backwards compatibility needed below macOS 26
 - Format all Swift code with: `swiftformat --swiftversion 6.4 .`
 
 Also read `AGENTS-twostraws.md` for general development guidelines and best practices inspired by Paul Hudson's "Two Straws" approach.
