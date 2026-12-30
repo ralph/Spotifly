@@ -6,6 +6,7 @@ export const links = {
   repo: 'https://github.com/ralph/Spotifly',
   download: 'https://github.com/ralph/Spotifly/releases/latest',
   changelog: 'https://github.com/ralph/Spotifly/blob/main/CHANGELOG.md',
+  commandLine: 'https://github.com/ralph/Spotifly#command-line',
   license: 'https://github.com/ralph/Spotifly/blob/main/LICENSE',
   homebrew: 'https://brew.sh',
 };
@@ -23,7 +24,7 @@ export const version = (() => {
 export const site = {
   title: 'Spotifly – Spotify, but it feels like a Mac app',
   description:
-    'A small, fast, native Spotify player for macOS, written in SwiftUI. Free and open source, with Spotify Connect, a miniplayer and keyboard shortcuts.',
+    'A small, fast, native Spotify player for macOS, written in SwiftUI. Free and open source, with Spotify Connect, a miniplayer, keyboard shortcuts and a command-line tool.',
 };
 
 export const faq: { q: string; a: string }[] = [
@@ -50,6 +51,19 @@ export const faq: { q: string; a: string }[] = [
   {
     q: 'Does Spotifly collect any data?',
     a: 'No. There are no analytics and no tracking. Spotifly talks to Spotify, and to nothing else. This website has no cookies and loads nothing from other servers.',
+  },
+];
+
+/** The terminal in the Command line section: the tool's real output, with an album of the demo library. */
+export const terminal: { command: string; output?: string }[] = [
+  {
+    command: 'spotifly play --album "Afterglow Avenue"',
+    output: 'album     Afterglow Avenue – Neon Harbor (2025)  spotify:album:…',
+  },
+  { command: 'spotifly volume 40' },
+  {
+    command: 'spotifly status',
+    output: 'Playing: Neon Boulevard – Neon Harbor\n0:12 of 3:34, on Spotifly at volume 40\nShuffle off, repeat off',
   },
 ];
 

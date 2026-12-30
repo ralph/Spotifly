@@ -52,6 +52,9 @@ the cover and what comes next.
 ⌨️ **Keyboard first.** Play, skip, like, search and move around without touching the
 mouse.
 
+🤖 **In the terminal, too.** `spotifly play --album "Kid A"` works from a script, a launcher or
+an agent such as Claude. See [Command line](#command-line).
+
 <details>
 <summary><b>And also…</b></summary>
 
@@ -138,6 +141,32 @@ free key from Spotify. Spotifly downloads Soloist from Spotify and runs it for y
    device
 
 That's it. From then on, Spotifly plays on your Mac on its own.
+
+## Command line
+
+`spotifly` controls the app from a terminal, for you, your scripts and agents such as Claude: play
+something by its name, search Spotify, set the volume, choose the device, see what plays.
+
+```bash
+spotifly play --album "Kid A"     # plays the first match, and prints which
+spotifly search "Kid A"           # lists matches with their URIs
+spotifly play <uri or link>
+spotifly volume 40
+spotifly device "Living Room"
+spotifly status --json            # what plays, for scripts
+```
+
+`spotifly --help` lists everything. Playing and searching start Spotifly hidden if it does not run.
+
+**Install.** Homebrew installs the command with the app. After a download, open **Settings → Command
+Line** and choose a folder your terminal searches. Without installing anything, the full path works:
+`/Applications/Spotifly.app/Contents/Resources/spotifly`. The command needs Spotifly 2.2.0 or
+later.
+
+**For scripts and agents.** Every command takes `--json` and prints one object. The exit code is 0
+when it worked, 1 when it failed, 3 when Spotifly does not run, and 64 for a wrong call. Spotify
+finds something for nearly every name, so compare the match with what you asked for. The command
+controls playback and the queue, and never changes your playlists or your library.
 
 ## Keyboard shortcuts
 

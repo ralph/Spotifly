@@ -15,6 +15,8 @@ npm run build    # into dist/
   app's demo mode (DEVELOPMENT.md → Screenshots); Astro resizes them at build time.
 - `src/scripts/motion.ts` has every animation. The HTML is drawn in the end state, and the script only moves
   things there: without JavaScript, or with Reduce Motion, the page is complete and still.
+- `public/llms.txt` says the same about the command-line tool as the README's "Command line", for agents that
+  look up the site. Change both together.
 - `public/og.png` is the link preview. To redo it, run the dev server and:
   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-prefers-reduced-motion --window-size=1280,640 --screenshot=public/og.png http://localhost:4321/`
 

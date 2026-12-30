@@ -6,7 +6,7 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import PaperPlane from '../components/PaperPlane.astro';
 import Gallery from '../components/Gallery.astro';
-import { brew, faq, links, shortcuts, site, version } from '../data/site';
+import { brew, faq, links, shortcuts, site, terminal, version } from '../data/site';
 import icon from '../../../images/icon.png';
 import nowPlaying from '../../../images/screenshots/nowplaying-dark.webp';
 import playingOn from '../../../images/screenshots/playingon-dark.webp';
@@ -274,6 +274,32 @@ const tileTitle = 'mt-[18px] text-[26px] leading-tight font-extrabold';
             ))
           }
         </dl>
+      </div>
+    </section>
+
+    <section id="command-line" class={`${wrap} ${band} flex flex-wrap items-center gap-14`} aria-labelledby="h-cli">
+      <div class="flex-[1_1_340px]">
+        <p class="eyebrow">Command line</p>
+        <h2 id="h-cli" class="mt-3 text-[clamp(36px,4.2vw,58px)] leading-none font-extrabold text-paper">Or just tell your terminal.</h2>
+        <p class="mt-5 text-[19px] text-muted">
+          <code class="font-mono text-[0.9em] text-mint">spotifly</code> plays an album by its name, searches Spotify,
+          sets the volume, moves the music to another device and says what plays. For you, your scripts, and agents such
+          as Claude.
+        </p>
+        <p class="mt-4 text-muted">
+          Homebrew installs the command with the app. After a download, choose a folder in Settings → Command Line.{' '}
+          <a href={links.commandLine}>More about the command</a>
+        </p>
+      </div>
+      <div class="flex-[1.4_1_520px] rounded-[28px] border border-line bg-deep p-[clamp(20px,3vw,36px)] font-mono text-[15px] leading-relaxed" role="group" aria-label="Example in a terminal">
+        {
+          terminal.map((line) => (
+            <div class="mb-5 last:mb-0">
+              <pre class="font-mono wrap-anywhere whitespace-pre-wrap text-paper"><span class="text-mint select-none" aria-hidden="true">$ </span>{line.command}</pre>
+              {line.output && <pre class="mt-1 font-mono wrap-anywhere whitespace-pre-wrap text-faint">{line.output}</pre>}
+            </div>
+          ))
+        }
       </div>
     </section>
 
