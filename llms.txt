@@ -43,6 +43,9 @@ Control the playback:
   Soloist it plays on the active device. All other commands, also `play` alone and `volume`, go to the active device. So
   set the volume after playing, and use `spotifly device` to move the music elsewhere.
 - A command that worked was accepted by Spotify. `status` shows its effect a moment later, usually within two seconds.
+- In a sandbox without network access, such as Codex's by default, the command cannot reach Spotifly. Run it outside the
+  sandbox, with the user's approval if that is needed. Version 2.2.0 wrongly says there that Spotifly is not
+  running, could not be started or did not answer; later versions fail with `sandboxed`.
 - Exit codes: 0 done; 1 failed; 3 Spotifly does not run; 64 wrong call.
 - The command adds to the queue and controls playback. It does not change playlists or the library, and its searches do
   not appear among the recent searches in the app.
@@ -86,6 +89,7 @@ with 64, all others with 1:
 - `volume_fixed`: the active device does not let others set its volume.
 - `no_match`: nothing of that name was found.
 - `declined`: Spotify refused the command, for example a skip that is not possible now.
+- `sandboxed`: the sandbox the command runs in forbids the connection to Spotifly. Run it outside the sandbox.
 - `not_connected`, `no_answer`, `failed` and any other: the message says more.
 
 ## How a person installs it
