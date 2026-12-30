@@ -145,10 +145,10 @@ struct SoloistEventTests {
 @MainActor
 struct SoloistTargetTests {
     /// Soloist plays for this Mac, so it takes a play even while a phone plays.
-    @Test func `a ready Soloist is where plays go`() {
+    @Test func `a ready Soloist is where plays go`() throws {
         let model = PlaybackViewModel.shared
-        #expect(model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: true, soloistReadyId: "soloist") == "soloist")
-        #expect(model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: true, soloistReadyId: "soloist") == "soloist")
+        #expect(try model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: true, soloistReadyId: "soloist") == "soloist")
+        #expect(try model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: true, soloistReadyId: "soloist") == "soloist")
     }
 
     /// Set up but not ready, with nothing else to play on, says so.
@@ -160,7 +160,10 @@ struct SoloistTargetTests {
             model.errorMessage = nil
         }
 
-        #expect(model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: true, soloistReadyId: nil) == nil)
+        #expect(throws: PlaybackRefusal.soloistNotReady) {
+            try model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: true, soloistReadyId: nil)
+        }
+        model.show(.soloistNotReady)
         #expect(model.errorMessage == String(localized: "soloist.not_ready"))
         #expect(!model.needsSoloist)
     }

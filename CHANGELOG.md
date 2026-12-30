@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A sorted track table redraws faster.** The table sorts its rows again on every redraw, such as after a click on a row. Its own comparator does that in about a quarter of the time.
 
 ### Fixed
+- **Play starts a paused playback again after the app was opened.** With no device active, Play hands Soloist the last playback, and what was paused stayed paused, so only a second press played. The transfer now asks Spotify to start it (`restore_paused: resume`). Live-tested on 2026-12-30.
+- **The volume slider no longer jumps back to an old drag.** After a drag, a device that returned to the volume it had before showed the dragged one again.
 - **A large push about what another device plays is read whole.** Unpacked, it was cut off at 256 KB without a word.
 
 ## [2.1.0] - 2026-12-22

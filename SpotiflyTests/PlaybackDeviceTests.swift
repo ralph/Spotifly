@@ -27,22 +27,53 @@ struct HiddenDeviceTests {
     }
 }
 
+/// One at a time: they share the player.
 @MainActor
+@Suite(.serialized)
 struct PlaybackDeviceTests {
     private let model = PlaybackViewModel.shared
 
     /// Until Soloist is ready, the device that plays takes a play, so a phone still plays while
     /// Soloist starts, or before it is set up.
-    @Test func `with Soloist not ready, a play goes to the active device`() {
-        #expect(model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: true, soloistReadyId: nil) == "phone")
-        #expect(model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: false, soloistReadyId: nil) == "phone")
+    @Test func `with Soloist not ready, a play goes to the active device`() throws {
+        #expect(try model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: true, soloistReadyId: nil) == "phone")
+        #expect(try model.playbackDevice(activeDeviceId: "phone", soloistIsSetUp: false, soloistReadyId: nil) == "phone")
     }
 
     @Test func `with nothing active and Soloist not set up, the play asks for Soloist`() {
         model.needsSoloist = false
         defer { model.needsSoloist = false }
 
-        #expect(model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: false, soloistReadyId: nil) == nil)
+        #expect(throws: PlaybackRefusal.soloistNotSetUp) {
+            try model.playbackDevice(activeDeviceId: nil, soloistIsSetUp: false, soloistReadyId: nil)
+        }
+        #expect(!model.needsSoloist, "Only the window's own controls open the alert")
+        model.show(.soloistNotSetUp)
         #expect(model.needsSoloist)
+    }
+
+    /// Unlike a play, the volume never goes on to Soloist.
+    @Test func `with nothing active there is no volume to set`() async {
+        await #expect(throws: PlaybackRefusal.noActiveDevice) {
+            try await model.setVolume(percent: 40)
+        }
+    }
+
+    /// Also when it reports the volume again that it had before the drag.
+    @Test func `a dragged volume shows until the device reports one`() async throws {
+        defer { PlayerModel.shared.apply(PlayerSnapshot()) }
+        func report(_ percent: Int) async throws {
+            let phone = Device(id: "phone", name: "Phone", type: "smartphone", isActive: true, isRestricted: false, volumePercent: percent)
+            PlayerModel.shared.apply(PlayerSnapshot(devices: [phone], activeDeviceId: "phone", clusterRevision: percent))
+            // The view model hears of it a moment later.
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        try await report(40)
+        model.setVolumeFromSlider(0.5)
+        #expect(model.sliderVolume == 0.5)
+        try await report(50)
+        try await report(40)
+        #expect(model.sliderVolume == 0.4)
     }
 }

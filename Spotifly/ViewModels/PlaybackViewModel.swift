@@ -147,12 +147,17 @@ final class PlaybackViewModel {
     /// Moves the active device's volume, which is what the slider shows.
     func setVolumeFromSlider(_ newVolume: Double) {
         guard let deviceId = player.activeDeviceId, !sliderRefused else { return }
+        showVolume(newVolume, of: deviceId)
+        volumeSubject.send(newVolume)
+    }
+
+    /// Shows a volume on its way to the device, until the device reports one.
+    private func showVolume(_ volume: Double, of deviceId: String) {
         draggedVolume = DraggedVolume(
             deviceId: deviceId,
-            volume: newVolume,
+            volume: volume,
             reportedPercent: player.activeDevice?.volumePercent,
         )
-        volumeSubject.send(newVolume)
     }
 
     /// Moves what the slider shows by `delta`, held to 0–1, as ⌘↑ and ⌘↓ do. A step at either
@@ -406,13 +411,12 @@ final class PlaybackViewModel {
         anchorPosition(0)
     }
 
-    /// The device a play goes to, or nil after saying why there is none.
+    /// The device a play goes to.
     ///
     /// Soloist plays for this Mac, so a ready Soloist takes every play, even while a phone is
     /// active. Until it is ready, an active device serves the request, so a phone still plays
     /// while Soloist starts. Only when neither exists is there anything to tell the user, and
-    /// what depends on whether Soloist is set up at all: the bar says it is not ready yet, or
-    /// the alert that opens Settings comes up.
+    /// what depends on whether Soloist is set up at all (`show(_:)`).
     ///
     /// The cluster is the only source of the active device, and it needs the dealer socket the
     /// session holds: with no session there are no devices, and a play has nowhere to go but a
@@ -421,19 +425,24 @@ final class PlaybackViewModel {
         activeDeviceId: String?,
         soloistIsSetUp: Bool = SoloistEngine.isSetUp,
         soloistReadyId: String? = SoloistEngine.shared.readyDeviceId,
-    ) -> String? {
+    ) throws(PlaybackRefusal) -> String {
         if soloistIsSetUp, let soloistReadyId {
             return soloistReadyId
         }
         if let activeDeviceId {
             return activeDeviceId
         }
-        if soloistIsSetUp {
-            errorMessage = String(localized: "soloist.not_ready")
-        } else {
+        throw soloistIsSetUp ? .soloistNotReady : .soloistNotSetUp
+    }
+
+    /// Shows the window why its command was not sent: in the bar, or with the alert that opens
+    /// Settings while Soloist is not set up.
+    func show(_ refusal: PlaybackRefusal) {
+        if refusal == .soloistNotSetUp {
             needsSoloist = true
+        } else {
+            errorMessage = refusal.localizedDescription
         }
-        return nil
     }
 
     /// Plays a track or a context, wherever `playbackDevice` says. A row in a list passes its
@@ -478,17 +487,13 @@ final class PlaybackViewModel {
     private func start(_ command: ConnectCommand) async {
         await initializeIfNeeded()
 
-        guard let deviceId = playbackDevice(activeDeviceId: player.activeDeviceId) else { return }
-        guard let from = commandSource else {
-            errorMessage = String(localized: "error.player_not_initialized")
-            return
-        }
-
         isLoading = true
         errorMessage = nil
 
         do {
-            try await SpclientAPI().sendCommand(command, from: from, to: deviceId)
+            try await perform(command)
+        } catch let refusal as PlaybackRefusal {
+            show(refusal)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -507,13 +512,7 @@ final class PlaybackViewModel {
         errorMessage = nil
 
         // Queued where playback is: the queue on screen is the active device's, mirrored.
-        // connect-state queues one track per command, so an album or playlist goes as its
-        // tracks, in order.
-        sendTransportCommand("addToQueue()", send: { from, to in
-            for track in try await SpclientAPI().queueableTracks(for: uri, deviceId: from) {
-                try await SpclientAPI().sendCommand(.addToQueue(trackUri: track), from: from, to: to)
-            }
-        })
+        sendTransportCommand("addToQueue()") { try await $0.queue(uri) }
     }
 
     // MARK: - Session
@@ -539,42 +538,58 @@ final class PlaybackViewModel {
         return id
     }
 
-    /// Sends a transport command over connect-state to the active device, or with nobody
-    /// active to Soloist, which plays for this Mac. Returns whether the command was issued at
-    /// all.
+    /// Where every command but a play goes: to the active device, or with nobody active to
+    /// Soloist, which plays for this Mac.
+    ///
+    /// The cluster names one active device or **nobody**, and nobody is reached routinely: a
+    /// paused device drops out after a while, and Soloist starts out inactive. While Soloist is
+    /// not ready, or not set up, the command is refused as a play is (`playbackDevice`).
+    ///
+    /// Nobody active is checked here, before any request: connect-state addresses the target in
+    /// the *url*, so with nobody active there is no url to build.
+    private func commandRoute() throws(PlaybackRefusal) -> CommandRoute {
+        if let active = player.activeDeviceId {
+            return try route(to: active)
+        }
+        return try route(to: playbackDevice(activeDeviceId: nil))
+    }
+
+    private func route(to device: String) throws(PlaybackRefusal) -> CommandRoute {
+        guard let from = commandSource else { throw .notConnected }
+        return CommandRoute(from: from, to: device, isActive: device == player.activeDeviceId)
+    }
+
+    /// Sends a play where `playbackDevice` says, and any other command along `commandRoute`. Its
+    /// failure is the caller's to show. Returning means that Spotify took it: what plays then
+    /// arrives with the cluster's next report.
+    func perform(_ command: ConnectCommand) async throws {
+        let route = try command.endpoint == .play
+            ? route(to: playbackDevice(activeDeviceId: player.activeDeviceId))
+            : commandRoute()
+        try await route.send(command)
+    }
+
+    /// `perform(_:)` for adding to the queue, which can be more than one command.
+    func queue(uri: String) async throws {
+        try await commandRoute().queue(uri)
+    }
+
+    /// Sends a transport command for one of the window's controls, along `commandRoute`. Returns
+    /// whether the command was issued at all.
     ///
     /// With nowhere to send it, nothing is issued, and the callers that move the UI
     /// optimistically must not do so for a command that never happened, hence the `Bool`
     /// rather than a plain dispatch. A failure is reported through `errorMessage`; the
     /// resulting playback state is left to what the cluster reports.
     ///
-    /// The cluster names one active device or **nobody**, and nobody is reached routinely: a
-    /// paused device drops out after a while, and Soloist starts out inactive. With nobody
-    /// active, a command goes to Soloist, as a play does, and `idleSoloist` stands in for it
-    /// where Soloist must first take the state over: Play hands it the last playback, which
-    /// the bar mirrors, so it plays from there. While Soloist is not ready, or not set up, the
-    /// command is explained as a play is (`playbackDevice`).
-    ///
-    /// Nobody active is checked here, before any request: connect-state addresses the target in
-    /// the *url*, so with nobody active there is no url to build.
-    ///
     /// `promisesPosition` marks the commands whose caller moves the display ahead of
     /// playback — skips and seeks — and so have a promise to withdraw if they fail. Any
     /// other command leaves a promise standing, including one a seek still in flight made.
     @discardableResult
-    private func sendTransportCommand(
-        _ command: ConnectCommand,
-        promisesPosition: Bool = false,
-        idleSoloist: ((_ from: String, _ soloist: String) async throws -> Void)? = nil,
-        declined: @escaping (SpclientError) -> Void = { _ in },
-    ) -> Bool {
-        sendTransportCommand(
-            command.endpoint.rawValue,
-            promisesPosition: promisesPosition,
-            send: { try await SpclientAPI().sendCommand(command, from: $0, to: $1) },
-            idleSoloist: idleSoloist,
-            declined: declined,
-        )
+    private func sendTransportCommand(_ command: ConnectCommand, promisesPosition: Bool = false) -> Bool {
+        sendTransportCommand(command.endpoint.rawValue, promisesPosition: promisesPosition) {
+            try await $0.send(command)
+        }
     }
 
     /// `sendTransportCommand(_:)` for what is more than one command, as queueing an album is,
@@ -583,45 +598,38 @@ final class PlaybackViewModel {
     private func sendTransportCommand(
         _ name: String,
         promisesPosition: Bool = false,
-        send remote: @escaping (_ from: String, _ to: String) async throws -> Void,
-        idleSoloist: ((_ from: String, _ soloist: String) async throws -> Void)? = nil,
-        declined: @escaping (SpclientError) -> Void = { _ in },
+        send: @escaping (CommandRoute) async throws -> Void,
     ) -> Bool {
-        let send: (_ from: String, _ to: String) async throws -> Void
-        let to: String
-        if let active = player.activeDeviceId, !active.isEmpty {
-            send = remote
-            to = active
-        } else {
-            guard let soloist = playbackDevice(activeDeviceId: nil) else {
-                debugLog("PlaybackViewModel", "\(name) had no active device, and Soloist is not ready")
-                return false
-            }
-            debugLog("PlaybackViewModel", "\(name) had no active device - sending it to Soloist")
-            send = idleSoloist ?? remote
-            to = soloist
-        }
-        guard let from = commandSource else {
+        let route: CommandRoute
+        do {
+            route = try commandRoute()
+        } catch .notConnected {
             debugLog("PlaybackViewModel", "\(name) dropped - session not connected")
             return false
+        } catch {
+            debugLog("PlaybackViewModel", "\(name) had no active device, and Soloist is not ready")
+            show(error)
+            return false
         }
-        let command = { try await send(from, to) }
+        if !route.isActive {
+            debugLog("PlaybackViewModel", "\(name) had no active device - sending it to Soloist")
+        }
 
         Task {
             // Where the caller moved the display ahead of playback for this command.
             // Callers anchor after this returns, and this runs after them.
             let promise = promisesPosition ? optimisticAnchorTime : nil
             do {
-                try await command()
+                try await send(route)
             } catch is CancellationError {
                 // A newer load took over, as a second skip does; it reports for itself.
             } catch {
                 if let error = error as? SpclientError, error.isDeclined {
-                    // Spotify refusing on its own terms — no track to go back to, or a device
-                    // that will not take the command. The user pressed a control deliberately
-                    // and nothing is broken, so this is a log line rather than an error banner.
+                    // Spotify refusing on its own terms — a device that will not take the
+                    // command, or a context that does not allow it. The user pressed a control
+                    // deliberately and nothing is broken, so this is a log line rather than an
+                    // error banner.
                     debugLog("PlaybackViewModel", "\(name) declined: \(error.localizedDescription)")
-                    declined(error)
                 } else {
                     debugLog("PlaybackViewModel", "\(name) failed: \(error.localizedDescription)")
                     errorMessage = error.localizedDescription
@@ -649,17 +657,10 @@ final class PlaybackViewModel {
         skip(.next)
     }
 
-    /// Previous track, or the start of this one, so the bar enables it whenever a track is loaded.
-    ///
-    /// With no earlier track, restarting is what pressing it means. A Connect device does not
-    /// do that: `skip_prev` comes back `403 no_prev_track`, which left the button enabled and
-    /// doing nothing while an error banner blamed Spotify. So the refusal is answered with the
-    /// seek it stood for.
+    /// Previous track, or with none the start of this one (`CommandRoute.send`), so the bar
+    /// enables it whenever a track is loaded.
     func previous() {
-        skip(.previous) { [weak self] error in
-            guard error.isNoPreviousTrack else { return }
-            self?.seek(to: 0)
-        }
+        skip(.previous)
     }
 
     /// A row of the queue, as a double-click names it: which list, where in it, and its track.
@@ -688,13 +689,8 @@ final class PlaybackViewModel {
     }
 
     /// A command that moves to another track, whose start the display shows at once.
-    private func skip(
-        _ command: ConnectCommand,
-        declined: @escaping (SpclientError) -> Void = { _ in },
-    ) {
-        guard sendTransportCommand(command, promisesPosition: true, declined: declined) else {
-            return
-        }
+    private func skip(_ command: ConnectCommand) {
+        guard sendTransportCommand(command, promisesPosition: true) else { return }
 
         anchorPosition(0, optimistic: true)
         updateNowPlayingInfo()
@@ -714,15 +710,10 @@ final class PlaybackViewModel {
         sendTransportCommand(.pause)
     }
 
-    /// Resumes the active device, or with nobody active hands Soloist the last playback, which
-    /// the bar mirrors: a transfer moves that state to Soloist and plays it there.
+    /// Resumes the active device, or with nobody active the last playback on Soloist
+    /// (`CommandRoute.send`).
     func resume() {
-        guard sendTransportCommand(
-            .resume,
-            idleSoloist: { try await SpclientAPI().transferPlayback(from: $0, to: $1) },
-        ) else {
-            return
-        }
+        guard sendTransportCommand(.resume) else { return }
 
         // The position we already hold is correct from the paused state, since only the clock
         // restarts.
@@ -1077,6 +1068,14 @@ final class PlaybackViewModel {
                 self?.handlePlaybackStateUpdate(state)
             }
         }
+        Task { [weak self, player] in
+            for await reported in Observations({ player.activeDevice?.volumePercent }) {
+                // For good, or the drag would show again once the device is back at the volume
+                // it had before.
+                guard let self, let dragged = draggedVolume, dragged.reportedPercent != reported else { continue }
+                draggedVolume = nil
+            }
+        }
     }
 
     /// Takes a session the client brought up on its own as this model's, rather than
@@ -1358,19 +1357,29 @@ final class PlaybackViewModel {
         volumeSubscription = volumeSubject
             .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
             .sink { [weak self] newVolume in
-                // To the active device only, never on to Soloist as a transport command goes: the
-                // drag was of the active device's volume, and a device that has gone inactive since
-                // has nothing to set.
-                guard let self, isInitialized, let to = player.activeDeviceId, !to.isEmpty,
-                      let from = commandSource else { return }
-                let percent = Int((newVolume * 100).rounded())
-                Task {
-                    try? await SpclientAPI().setVolume(
-                        percent: percent,
-                        from: from,
-                        to: to,
-                    )
-                }
+                Task { try? await self?.sendVolume(percent: Int((newVolume * 100).rounded())) }
             }
+    }
+
+    /// Sets the active device's volume, and never goes on to Soloist as a transport command does:
+    /// a volume is the active device's, and one that has gone inactive has nothing to set.
+    /// The slider shows it at once.
+    func setVolume(percent: Int) async throws {
+        if let deviceId = player.activeDeviceId, !sliderRefused {
+            showVolume(Double(percent) / 100, of: deviceId)
+        }
+        do {
+            try await sendVolume(percent: percent)
+        } catch {
+            draggedVolume = nil
+            throw error
+        }
+    }
+
+    private func sendVolume(percent: Int) async throws {
+        guard let device = player.activeDeviceId else { throw PlaybackRefusal.noActiveDevice }
+        guard player.activeDevice?.disableVolume != true else { throw PlaybackRefusal.volumeFixed }
+        let route = try route(to: device)
+        try await SpclientAPI().setVolume(percent: percent, from: route.from, to: route.to)
     }
 }
