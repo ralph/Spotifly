@@ -208,6 +208,9 @@ Live, quietly, on Soloist. Done with a Debug build on 2026-12-30 where ticked:
 - [ ] Signed out: the same.
 - [x] `quit` leaves no Soloist process.
 - [x] A second Debug build started beside a running one does not take its socket.
-- [ ] From an agent with its own sandbox: whether it may use the socket. Unknown so far; if not, the
-      README says what to allow.
+- [x] From an agent with its own sandbox (Codex 0.179.0, 2026-12-30): not without network access, which
+      is its default. Asked to play Oasis, Codex left the sandbox for `play` and `status` by itself,
+      and its approval check allowed it. Inside, `connect` fails with `EPERM`, also when the app does
+      not run, since the socket file stays after a quit. 2.2.0 takes that for an app that does not
+      run; the tool now says `sandboxed`, and `llms.txt` says to run it outside.
 - [ ] A release build through the Homebrew link, and through the button on a Mac without Homebrew.

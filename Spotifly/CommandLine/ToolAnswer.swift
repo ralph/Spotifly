@@ -59,6 +59,10 @@ nonisolated struct ToolAnswer: Codable, Equatable, Sendable {
             message: "The running Spotifly does not know this command. Restart it if it was just updated",
         )
         static let notRunning = Failure(code: "not_running", message: "Spotifly is not running")
+        static let sandboxed = Failure(
+            code: "sandboxed",
+            message: "The sandbox this command runs in does not let it reach Spotifly. Run it outside the sandbox",
+        )
         static let noAnswer = Failure(code: "no_answer", message: "Spotifly did not answer")
     }
 

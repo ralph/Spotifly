@@ -79,7 +79,7 @@ enum ToolClient {
             usleep(200_000)
         }
         for _ in 0 ..< 200 {
-            if let socket = LocalSocket() { return socket }
+            if let socket = try LocalSocket() { return socket }
             usleep(100_000)
         }
         throw ToolAnswer.Failure.noAnswer

@@ -5,7 +5,8 @@
 app=$(cd "${1:?usage: test-cli.sh <app>}" && pwd) || exit 64
 failures=0
 work=$(mktemp -d) || exit 1
-trap 'rm -rf "$work"' EXIT
+home=$(mktemp -d /tmp/spotifly.XXXXXX) || exit 1 # Short, as a socket's path may have 103 bytes.
+trap 'rm -rf "$work" "$home"' EXIT
 cd "$work" || exit 1
 export CFFIXED_USER_HOME="$work"
 
@@ -30,5 +31,19 @@ check "a dash that is no option" 3 "$(spotifly volume -10 2>/dev/null; echo $?)"
 check "not running" "3 spotifly: Spotifly is not running" "$(spotifly status 2>error; echo "$? $(cat error)")"
 check "JSON on one line" '{"error":{"code":"not_running","message":"Spotifly is not running"},"ok":false,"schema":1}' "$(spotifly status --json)"
 check "a link to the executable" 64 "$(./executable status 2>/dev/null; echo $?)"
+
+# As an agent's sandbox does. The socket is what a Spotifly that quit leaves behind. Without `open`, a
+# tool that gets this wrong does not start the app.
+sandboxed() {
+    CFFIXED_USER_HOME="$home" sandbox-exec -p '(version 1)(allow default)(deny network-outbound)
+        (deny process-exec (literal "/usr/bin/open"))' spotifly "$@"
+}
+mkdir -p "$home/Library/Application Support/Spotifly"
+/usr/bin/python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' \
+    "$home/Library/Application Support/Spotifly/control.sock"
+forbidden="1 spotifly: The sandbox this command runs in does not let it reach Spotifly. Run it outside the sandbox"
+check "in a sandbox" "$forbidden" "$(sandboxed status 2>error; echo "$? $(cat error)")"
+check "in a sandbox, a command that starts the app" "$forbidden" "$(sandboxed search a 2>error; echo "$? $(cat error)")"
+check "in a sandbox, as JSON" 1 "$(sandboxed status --json | grep -c '"code":"sandboxed"')"
 
 [ $failures = 0 ] && echo "All passed." || { echo "$failures failed."; exit 1; }
