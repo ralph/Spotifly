@@ -13,8 +13,7 @@ struct LoggedInLifecycleModifier: ViewModifier {
     @Environment(PlaybackViewModel.self) private var playbackViewModel
     @Environment(HomeService.self) private var homeService
     @Environment(ProfileService.self) private var profileService
-    /// Only the debug hooks use these two.
-    @Environment(DeviceService.self) private var deviceService
+    /// Only a debug hook uses it.
     @Environment(NavigationCoordinator.self) private var navigationCoordinator
 
     func body(content: Content) -> some View {
@@ -34,63 +33,6 @@ struct LoggedInLifecycleModifier: ViewModifier {
                 _ = await (profile, home)
 
                 #if DEBUG
-                    // Headless test scaffolding: SPOTIFLY_DEBUG_AUTOPLAY=1 starts
-                    // a fixed album shortly after launch, where a play goes, so
-                    // playback can be exercised without touching the UI. A
-                    // spotify: uri instead of 1 plays that.
-                    if let autoplay = ProcessInfo.processInfo.environment["SPOTIFLY_DEBUG_AUTOPLAY"] {
-                        let uri = autoplay.hasPrefix("spotify:") ? autoplay : "spotify:album:1LVj9ljlwsn2DOsXkRDOeI"
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .seconds(5))
-                            debugLog("DebugAutoplay", "Starting \(uri)")
-                            await playbackViewModel.play(uri: uri)
-
-                            // SPOTIFLY_DEBUG_PAUSE_AFTER=<seconds>: pause through the
-                            // same PlaybackViewModel path the buttons use, then resume.
-                            if let pauseAfter = ProcessInfo.processInfo.environment["SPOTIFLY_DEBUG_PAUSE_AFTER"],
-                               let seconds = Double(pauseAfter)
-                            {
-                                try? await Task.sleep(for: .seconds(seconds))
-                                debugLog("DebugAutoplay", "Pause")
-                                playbackViewModel.pause()
-                                try? await Task.sleep(for: .seconds(6))
-                                debugLog("DebugAutoplay", "Resume")
-                                playbackViewModel.resume()
-                            }
-
-                            // SPOTIFLY_DEBUG_NEXT_AFTER=<seconds>: skip twice, a
-                            // few seconds apart, as a full track is too long to wait for.
-                            if let nextAfter = ProcessInfo.processInfo.environment["SPOTIFLY_DEBUG_NEXT_AFTER"],
-                               let seconds = Double(nextAfter)
-                            {
-                                for skip in 1 ... 2 {
-                                    try? await Task.sleep(for: .seconds(seconds))
-                                    debugLog("DebugAutoplay", "Next (\(skip))")
-                                    playbackViewModel.next()
-                                }
-                            }
-                        }
-                    }
-
-                    // SPOTIFLY_DEBUG_TRANSFER_TO=<device name> with
-                    // SPOTIFLY_DEBUG_TRANSFER_TO_AFTER=<seconds>: hand playback to that
-                    // device the way picking it in Speakers does.
-                    if let target = ProcessInfo.processInfo.environment["SPOTIFLY_DEBUG_TRANSFER_TO"],
-                       let after = ProcessInfo.processInfo.environment["SPOTIFLY_DEBUG_TRANSFER_TO_AFTER"],
-                       let seconds = Double(after)
-                    {
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .seconds(seconds))
-                            guard let device = player.devices.first(where: { $0.name == target }) else {
-                                debugLog("DebugAutoplay", "No device named \(target); have \(player.devices.map(\.name))")
-                                return
-                            }
-                            debugLog("DebugAutoplay", "Handing playback to \(target)")
-                            let accepted = await deviceService.transferPlayback(to: device)
-                            debugLog("DebugAutoplay", "Transfer to \(target) \(accepted ? "accepted" : "rejected")")
-                        }
-                    }
-
                     // SPOTIFLY_DEBUG_REINIT_AFTER=<seconds>: rebuild the session the way
                     // Speakers → Reconnect does, and log what the bar holds before and
                     // after. The model passes on changes only, so a rebuild that loses

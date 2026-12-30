@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`spotifly` in a shell controls the running app**: play (a URI or a link too), pause, next, previous, seek, volume, shuffle, repeat, the queue, the Connect devices, what plays now, and quit. `--json` prints the answer for scripts, with fixed error codes. `play` starts Spotifly, hidden, if it does not run. The tool is the app's own executable, started through a link named `spotifly`, and talks to the app over a socket file only this user can reach. The link is made by hand for now (`DEVELOPMENT.md`). Live-tested on 2026-12-30 on Soloist. Plan: `plans/open/command-line-tool.md`, steps 1 and 2.
+
 ### Changed
 - **Long playlists open with less work on the main thread.** A row's id is written as hex digit by digit instead of through `String(format:)` for each byte. The answer with the rows is decoded once instead of three times, and off the main thread.
 - **What another device plays is read with less memory.** Protobuf messages, such as the cluster update after each change of playback and the library's saved items, are read in place instead of being copied at every level.
 - **A sorted track table redraws faster.** The table sorts its rows again on every redraw, such as after a click on a row. Its own comparator does that in about a quarter of the time.
+
+### Removed
+- The Debug switches `SPOTIFLY_DEBUG_AUTOPLAY`, `SPOTIFLY_DEBUG_PAUSE_AFTER`, `SPOTIFLY_DEBUG_NEXT_AFTER` and `SPOTIFLY_DEBUG_TRANSFER_TO`, which the command-line tool replaces.
 
 ### Fixed
 - **Play starts a paused playback again after the app was opened.** With no device active, Play hands Soloist the last playback, and what was paused stayed paused, so only a second press played. The transfer now asks Spotify to start it (`restore_paused: resume`). Live-tested on 2026-12-30.

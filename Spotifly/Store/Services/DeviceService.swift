@@ -22,7 +22,7 @@ final class DeviceService {
 
     /// The transfer currently in flight, if any. Transfers are chained onto it so no two
     /// ever overlap — see `transferPlayback(to:)`.
-    private var transferTask: Task<Bool, Never>?
+    private var transferTask: Task<Void, any Error>?
 
     init(player: PlayerModel = .shared) {
         self.player = player
@@ -30,7 +30,7 @@ final class DeviceService {
 
     // MARK: - Playback Transfer
 
-    /// Transfers playback to `device` over connect-state, and answers whether Spotify took it.
+    /// Transfers playback to `device` over connect-state, and throws if Spotify does not take it.
     ///
     /// Every speaker row launches its own task, so two taps can call this concurrently.
     /// Each attempt optimistically marks its target active and undoes that if the transfer
@@ -38,11 +38,11 @@ final class DeviceService {
     /// ones capture each other's optimistic values as the state to restore. Chaining onto
     /// the previous transfer keeps that from arising at all, and the later tap — the user's
     /// actual intent — still wins, because it runs last.
-    func transferPlayback(to device: Device) async -> Bool {
+    func transferPlayback(to device: Device) async throws {
         let previous = transferTask
         let task = Task { @MainActor in
-            _ = await previous?.value
-            return await performTransfer(to: device)
+            _ = await previous?.result
+            try await performTransfer(to: device)
         }
         transferTask = task
         defer {
@@ -50,25 +50,27 @@ final class DeviceService {
                 transferTask = nil
             }
         }
-        return await task.value
+        try await task.value
     }
 
-    private func performTransfer(to device: Device) async -> Bool {
+    private func performTransfer(to device: Device) async throws {
         // Optimistically mark the target device as active for immediate UI feedback,
         // remembering the previous one so a rejected transfer can be undone
         let previousActiveDeviceId = player.activeDeviceId
         let revisionBeforeTransfer = player.clusterRevision
         player.setActiveDevice(device.id)
 
-        // One way for every device, this Mac's too: it is Soloist (`PlayerModel.thisMacDeviceId`),
-        // listed like any other, while the session's own device is hidden and plays nothing.
-        let accepted = await transfer(to: device.id)
-
-        // The transfer can fail: no session to send it from yet, or connect-state refusing
-        // the command. Roll the optimistic update back rather than leaving the UI showing a
-        // device that never became active, and report the failure to the caller.
-        guard accepted else {
-            debugLog("DeviceService", "Transfer to \(device.name) was rejected")
+        do {
+            // One way for every device, this Mac's too: it is Soloist (`PlayerModel.thisMacDeviceId`),
+            // listed like any other, while the session's own device is hidden and plays nothing.
+            // Nothing to schedule after it: the transfer changes the cluster, and the cluster
+            // pushes the new device list and active device back on its own.
+            try await transfer(to: device.id)
+        } catch {
+            // The transfer can fail: no session to send it from yet, or connect-state refusing
+            // the command. Roll the optimistic update back rather than leaving the UI showing a
+            // device that never became active, and report the failure to the caller.
+            debugLog("DeviceService", "Transfer to \(device.name) failed: \(error)")
             // Only undo the guess this call made. Serializing transfers rules out a
             // competing tap, but not the cluster: another client can activate a device
             // while this transfer is awaited, and that fact outranks restoring what was
@@ -77,12 +79,8 @@ final class DeviceService {
             if player.clusterRevision == revisionBeforeTransfer {
                 player.setActiveDevice(previousActiveDeviceId)
             }
-            return false
+            throw error
         }
-
-        // Nothing to schedule: the transfer changes the cluster, and the cluster pushes the
-        // new device list and active device back on its own.
-        return true
     }
 
     /// Hands playback to a Connect device, Soloist included, from whichever device holds it.
@@ -91,22 +89,11 @@ final class DeviceService {
     /// go to `PUT /me/player` on `api.spotify.com` with the keymaster token, which cannot work:
     /// that grant uses the desktop client id, and Spotify answers it with 429 on every Web API
     /// endpoint.
-    /// - Returns: `true` if the transfer was accepted.
-    private func transfer(to deviceId: String) async -> Bool {
+    private func transfer(to deviceId: String) async throws {
         // The session's own device, which the backend does not check; it derives the source
         // from the session.
-        guard let from = player.ownDeviceId, !from.isEmpty, !deviceId.isEmpty else {
-            debugLog("DeviceService", "Transfer skipped: no session to send it from yet")
-            return false
-        }
-
-        do {
-            try await SpclientAPI().transferPlayback(from: from, to: deviceId)
-            return true
-        } catch {
-            debugLog("DeviceService", "Transfer to \(deviceId) failed: \(error.localizedDescription)")
-            return false
-        }
+        guard let from = player.ownDeviceId, !from.isEmpty else { throw PlaybackRefusal.notConnected }
+        try await SpclientAPI().transferPlayback(from: from, to: deviceId)
     }
 
     // MARK: - Helpers

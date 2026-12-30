@@ -11,7 +11,7 @@ import Foundation
 // MARK: - Enums
 
 /// Repeat as Spotify's clients have it: off, the context, or the track.
-nonisolated enum RepeatMode: Sendable, Equatable {
+nonisolated enum RepeatMode: Sendable, Equatable, Codable {
     case off
     case context
     case track

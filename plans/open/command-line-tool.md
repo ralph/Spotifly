@@ -1,6 +1,7 @@
 # A command-line tool that controls Spotifly
 
-Status: **Open**, a draft; not agreed, nothing built. One question is open: "Searches in the recent list"
+Status: **Open**. Steps 1 and 2 are built (2026-12-30), 3 and 4 are not. One question is open, and
+needed before step 3: "Searches in the recent list"
 Components: `Spotifly/SpotiflyApp.swift`, `Spotifly/ViewModels/PlaybackViewModel.swift`,
 `Spotifly/Store/Services/SearchService.swift`, `Spotifly/Views/PreferencesView.swift`, a new
 `Spotifly/CommandLine/`, and `Casks/spotifly.rb` in the tap
@@ -99,7 +100,8 @@ has a fixed code in the JSON, such as `not_signed_in`, `no_active_device` or `de
 text.
 
 Success means that Spotify accepted the command. The new state arrives with the next cluster report,
-so a `status` sent at once can still show the old one. A test must poll `status`.
+so a `status` sent at once can still show the old one. A test must poll `status`. Spotify accepts a
+play of an album that does not exist, too, and what played before plays on.
 
 Volume needs an active device, as the slider does. Without one the command fails with
 `no_active_device`.
@@ -108,7 +110,9 @@ Links are `open.spotify.com` addresses. `SpotifyURI.trackId(from:)` reads only t
 `SpotifyURI` needs the same for the other kinds.
 
 With these commands, the Debug build's `SPOTIFLY_DEBUG_AUTOPLAY` and `SPOTIFLY_DEBUG_PAUSE_AFTER`
-(`LoggedInLifecycleModifier`) have no use left and are removed in step 2.
+(`LoggedInLifecycleModifier`) have no use left and are removed in step 2, with
+`SPOTIFLY_DEBUG_NEXT_AFTER`, which needs the autoplay, and `SPOTIFLY_DEBUG_TRANSFER_TO`, which
+`device` replaces.
 
 ### Commands that answer
 
@@ -183,21 +187,26 @@ One PR each, in this order:
 
 Unit tests:
 
-- [ ] Arguments become the right command, and a wrong call names what is wrong.
-- [ ] Commands and answers survive the way through JSON; an unknown command gets its error.
-- [ ] A refusal, a missing device and a missing sign-in each reach the caller with their code.
+- [x] Arguments become the right command, and a wrong call names what is wrong.
+- [x] Commands and answers survive the way through JSON; an unknown command gets its error.
+- [x] A refusal and a missing device each reach the caller with their code.
 - [ ] The window still shows a failed command in the player bar, and still only logs a refusal.
 - [ ] The tool's search leaves the page's results alone and works while the page searches.
 - [ ] The link button replaces an old Spotifly link and refuses any other file.
 
-Live, quietly, on Soloist:
+Live, quietly, on Soloist. Done with a Debug build on 2026-12-30 where ticked:
 
-- [ ] Every command once, with the window open and with it closed.
+- [x] Every command once, with the window open, and `play`, `pause` and `status` in an app the tool
+      started hidden, which shows no window. Moving playback to another device was not tried.
+- [x] `play <uri>` and `play` with Spotifly not running: it plays after 1.3 s at most, hidden. The
+      screen was locked, so whether the focus stays was not seen.
+- [ ] The same commands after closing the window.
 - [ ] `play --album` with Spotifly not running: it starts hidden, plays, and does not take the focus.
 - [ ] While a phone is active: pause and volume act on the phone, and `play <uri>` plays on Soloist.
-- [ ] Signed out, and without Soloist: clear errors, no hanging.
-- [ ] `quit` leaves no Soloist process.
-- [ ] A Debug build started beside the installed app does not take its socket.
+- [x] Without Soloist: a clear error, no hanging.
+- [ ] Signed out: the same.
+- [x] `quit` leaves no Soloist process.
+- [x] A second Debug build started beside a running one does not take its socket.
 - [ ] From an agent with its own sandbox: whether it may use the socket. Unknown so far; if not, the
       README says what to allow.
 - [ ] A release build through the Homebrew link, and through the button on a Mac without Homebrew.

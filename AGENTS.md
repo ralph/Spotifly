@@ -111,8 +111,13 @@ The app uses a normalized state store pattern (similar to Pinia/Redux) for data 
   asks for on every change of the queue and again when the network returns. No copy of the
   queue is kept anywhere else, so its rows and its context come from one snapshot
 - Plays and commands go over connect-state from `PlaybackViewModel`, to the active device or
-  to Soloist (`SpclientAPI`). `SpotifyPlayer` only starts the session for the account and
-  clears its credentials at logout
+  to Soloist (`SpclientAPI`, through `CommandRoute`). `SpotifyPlayer` only starts the session for
+  the account and clears its credentials at logout
+
+**Command-line tool** (`CommandLine/`)
+- The app's executable, started as `spotifly`, sends one `ToolCommand` to the running app over a
+  socket and prints the `ToolAnswer`. `CommandRunner` does the commands, through the functions of
+  `PlaybackViewModel` that throw: a failure goes to the caller, not to the player bar
 
 **Entities** (`Store/Entities.swift`)
 - Unified data models: `Track`, `Album`, `Artist`, `Playlist`, `Device`
@@ -205,6 +210,7 @@ filtering on the module prefix:
   from the cluster
 - `PlaybackViewModel` — where each play and command goes: the active device or Soloist
 - `Soloist` — the download, the child process starting and exiting, and its own output
+- `CommandServer` — the commands of the command-line tool
 
 ## Plans
 
