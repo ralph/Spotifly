@@ -70,6 +70,58 @@ struct LauncherTests {
     }
 }
 
+/// The link the settings make.
+struct CommandLineToolTests {
+    private let script = URL(filePath: "/Applications/Some App.app/Contents/Resources/spotifly")
+
+    private func withFolder(_ body: (URL) throws -> Void) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try body(folder)
+    }
+
+    @Test func `the app ships an executable script`() throws {
+        let script = try #require(CommandLineTool.script)
+        #expect(FileManager.default.isExecutableFile(atPath: script.path))
+    }
+
+    /// An app that has moved since leaves a link that leads nowhere.
+    @Test func `a link to an earlier Spotifly is replaced`() throws {
+        try withFolder { folder in
+            let link = folder.appending(path: "spotifly").path
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "/Old/Spotifly.app/Contents/Resources/spotifly")
+            try CommandLineTool.install(in: folder, script: script)
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link) == script.path)
+        }
+    }
+
+    @Test(arguments: [true, false]) func `another file of that name stays`(isLink: Bool) throws {
+        try withFolder { folder in
+            let path = folder.appending(path: "spotifly").path
+            if isLink {
+                try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: "/bin/ls")
+            } else {
+                try Data("mine".utf8).write(to: URL(filePath: path))
+            }
+            #expect(throws: CommandLineTool.InstallError.nameTaken) { try CommandLineTool.install(in: folder, script: script) }
+            #expect(FileManager.default.fileExists(atPath: path))
+        }
+    }
+
+    @Test func `a folder that cannot be written to is said to be`() {
+        #expect(throws: CommandLineTool.InstallError.notWritable) {
+            try CommandLineTool.install(in: URL(filePath: "/System"), script: script)
+        }
+    }
+
+    @Test func `the terminal's command quotes the path`() {
+        #expect(CommandLineTool.installCommand(script: script.path)
+            == "sudo mkdir -p /usr/local/bin && sudo ln -nsf '\(script.path)' /usr/local/bin/spotifly")
+        #expect(CommandLineTool.quoted("/Ralph's Apps/x") == #"'/Ralph'\''s Apps/x'"#)
+    }
+}
+
 struct SpotifyLinkTests {
     @Test func `a link names the uri it leads to`() {
         #expect(SpotifyURI.uri(from: "https://open.spotify.com/album/4u8aQo4fvnjCiQGQcITG85?si=abc") == "spotify:album:4u8aQo4fvnjCiQGQcITG85")

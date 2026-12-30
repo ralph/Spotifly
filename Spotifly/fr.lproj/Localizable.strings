@@ -224,6 +224,25 @@
 "preferences.shortcuts" = "Raccourcis";
 "preferences.shortcut.sidebar" = "Afficher/masquer la barre latérale";
 "preferences.shortcut.space" = "Espace";
+"preferences.command_line" = "Terminal";
+"cli.intro" = "Contrôlez Spotifly dans le terminal avec la commande « spotifly ». Les lanceurs, les scripts et les assistants comme Claude peuvent aussi l’utiliser.";
+"cli.folder" = "Installer dans un dossier";
+"cli.folder.hint" = "Choisissez un dossier que votre terminal parcourt, par exemple /opt/homebrew/bin.";
+"cli.folder.button" = "Choisir un dossier…";
+"cli.admin" = "Installer pour tous les shells";
+"cli.admin.hint" = "Exécutez la commande dans le terminal. Elle demande le mot de passe de votre Mac.";
+"cli.admin.button" = "Copier la commande";
+"cli.direct" = "Utiliser sans installer";
+"cli.direct.hint" = "Le chemin complet fonctionne toujours.";
+"cli.direct.button" = "Copier le chemin";
+"cli.footer" = "« spotifly --help » montre ce que la commande peut faire. Pour la désinstaller, supprimez le fichier « spotifly » du dossier.";
+"cli.move_app" = "macOS exécute Spotifly depuis un emplacement temporaire. Déplacez Spotifly dans le dossier Applications et rouvrez-le pour installer la commande.";
+"cli.panel.message" = "Choisissez un dossier pour la commande « spotifly ».";
+"cli.panel.confirm" = "Installer";
+"cli.copied" = "Copié. Collez-le dans le terminal.";
+"cli.installed %@" = "« spotifly » est installé dans %@.";
+"cli.name_taken %@" = "%@ contient déjà un autre fichier nommé « spotifly ». Choisissez un autre dossier.";
+"cli.not_writable %@" = "Spotifly ne peut pas écrire dans %@. Choisissez un autre dossier ou copiez la commande pour le terminal.";
 
 /* Album Context Menu & Alerts */
 "album.remove.title" = "Retirer de la Bibliothèque";

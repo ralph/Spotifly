@@ -224,6 +224,25 @@
 "preferences.shortcuts" = "Shortcuts";
 "preferences.shortcut.sidebar" = "Show/Hide Sidebar";
 "preferences.shortcut.space" = "Space";
+"preferences.command_line" = "Command Line";
+"cli.intro" = "Control Spotifly in the terminal with the command “spotifly”. Launchers, scripts and assistants such as Claude can use it too.";
+"cli.folder" = "Install in a folder";
+"cli.folder.hint" = "Choose a folder your terminal searches, such as /opt/homebrew/bin.";
+"cli.folder.button" = "Choose Folder…";
+"cli.admin" = "Install for every shell";
+"cli.admin.hint" = "Run the command in the terminal. It asks for your Mac password.";
+"cli.admin.button" = "Copy Command";
+"cli.direct" = "Use without installing";
+"cli.direct.hint" = "The full path always works.";
+"cli.direct.button" = "Copy Path";
+"cli.footer" = "“spotifly --help” shows what the command can do. To uninstall it, delete the file “spotifly” from the folder.";
+"cli.move_app" = "macOS runs Spotifly from a temporary place. Move Spotifly to the Applications folder and open it again to install the command.";
+"cli.panel.message" = "Choose a folder for the command “spotifly”.";
+"cli.panel.confirm" = "Install";
+"cli.copied" = "Copied. Paste it into the terminal.";
+"cli.installed %@" = "“spotifly” is installed in %@.";
+"cli.name_taken %@" = "%@ already has another file named “spotifly”. Choose a different folder.";
+"cli.not_writable %@" = "Spotifly can’t write to %@. Choose a different folder or copy the command for the terminal.";
 
 /* Album Context Menu & Alerts */
 "album.remove.title" = "Remove from Library";
