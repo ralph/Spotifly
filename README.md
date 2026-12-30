@@ -12,7 +12,7 @@ Open source, free, and made for people who like their Mac apps to feel like Mac 
 [![Latest release](https://img.shields.io/github/v/release/ralph/Spotifly?label=release&color=1db954)](https://github.com/ralph/Spotifly/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ralph/Spotifly/total?color=1db954)](https://github.com/ralph/Spotifly/releases)
 [![Stars](https://img.shields.io/github/stars/ralph/Spotifly?style=flat&color=1db954)](https://github.com/ralph/Spotifly/stargazers)
-![macOS 27](https://img.shields.io/badge/macOS-27-black?logo=apple)
+![macOS 26 or later](https://img.shields.io/badge/macOS-26%2B-black?logo=apple)
 [![MIT License](https://img.shields.io/github/license/ralph/Spotifly?color=blue)](LICENSE)
 
 [**Download for Mac**](https://github.com/ralph/Spotifly/releases/latest) · [Website](https://spotifly.saltybytes.de) · [What's new](CHANGELOG.md)
@@ -114,7 +114,7 @@ mouse.
 
 ## Up and running in 5 minutes
 
-You need **macOS 27** and a **Spotify Premium** account.
+You need a Mac with Apple silicon, **macOS 26** or later, and a **Spotify Premium** account.
 
 **1. Install.** With [Homebrew](https://brew.sh):
 
