@@ -22,15 +22,12 @@ struct SearchResultsView: View {
     @Environment(SearchService.self) private var searchService
     @Environment(PlaybackViewModel.self) private var playbackViewModel
 
-    /// How many of each kind "Alle" shows.
-    private static let overviewLimit = 5
-
     /// The ids of a kind the page shows: none outside the scope, a few under "Alle", all of them
     /// under its own scope. Cut before the store lookup, so the rest are not looked up at all.
     private func shown(_ kind: SearchKind) -> ArraySlice<String> {
         let ids = searchResults.ids(for: kind)
         switch scope {
-        case nil: return ids.prefix(Self.overviewLimit)
+        case nil: return ids.prefix(SearchResults.overviewLimit)
         case kind: return ids[...]
         default: return []
         }

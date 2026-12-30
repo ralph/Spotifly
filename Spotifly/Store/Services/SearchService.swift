@@ -45,28 +45,43 @@ final class SearchService {
 
     // MARK: - Search
 
-    /// Runs on the listener's own Web API app when they set one up, and on pathfinder, signed by
-    /// the keymaster grant, otherwise. A pathfinder refusal (403) is the moment to ask for the
-    /// app, so it is reported as that (`plans/done/move-off-pathfinder.md`).
+    /// The search page's search: its results go to the page, and `query` to the recent searches.
     func search(query: String) async {
         guard !query.isEmpty, !store.searchIsLoading else { return }
 
         store.searchIsLoading = true
 
         do {
-            if let client = webAPI() {
-                try await store.setSearchResults(webAPISearch(query: query, client: client), for: query)
-            } else {
-                try await store.setSearchResults(partnerSearch(query: query), for: query)
-            }
+            try await store.setSearchResults(results(for: query), for: query)
             remember(query)
-        } catch PartnerAPIError.requestFailed(403, _) {
-            store.setSearchFailure(WebAPIError.needsOwnApp, for: query)
         } catch {
             store.setSearchFailure(error, for: query)
         }
 
         store.searchIsLoading = false
+    }
+
+    /// The first page of `query`'s results, of one kind or of all, with their entities in the
+    /// store. Nothing on the search page changes, so the command-line tool can search beside it.
+    ///
+    /// Runs on the listener's own Web API app when they set one up, and on pathfinder, signed by
+    /// the keymaster grant, otherwise. A pathfinder refusal (403) is the moment to ask for the
+    /// app, so it is reported as that (`plans/done/move-off-pathfinder.md`).
+    func results(for query: String, kind: SearchKind? = nil) async throws -> SearchResults {
+        do {
+            if let kind {
+                let page = try await fetch(kind, query: query, offset: 0)
+                var results = SearchResults()
+                results.append(page.ids, to: kind, sent: page.sent, pageSize: page.pageSize)
+                return results
+            }
+            if let client = webAPI() {
+                return try await webAPISearch(query: query, client: client)
+            }
+            return try await partnerSearch(query: query)
+        } catch PartnerAPIError.requestFailed(403, _) {
+            throw WebAPIError.needsOwnApp
+        }
     }
 
     // MARK: - More results

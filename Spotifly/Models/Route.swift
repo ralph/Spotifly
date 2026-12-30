@@ -8,11 +8,21 @@
 import Foundation
 
 /// The kinds of result a search finds, each of which its page can show alone.
-enum SearchKind: String, Hashable, CaseIterable, Encodable, CodingKeyRepresentable {
+nonisolated enum SearchKind: String, Hashable, CaseIterable, Codable, CodingKeyRepresentable {
     case tracks
     case artists
     case albums
     case playlists
+
+    /// One of them, as Spotify writes it in a URI and the command-line tool in its options.
+    var word: String {
+        switch self {
+        case .tracks: "track"
+        case .artists: "artist"
+        case .albums: "album"
+        case .playlists: "playlist"
+        }
+    }
 }
 
 enum Selection: Hashable {

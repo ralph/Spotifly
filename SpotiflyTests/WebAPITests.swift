@@ -127,6 +127,50 @@ struct WebAPITests {
         #expect(store.searchFailure(for: "daft punk")?.message == WebAPIError.needsOwnApp.localizedDescription)
     }
 
+    /// The command-line tool searches beside the page.
+    @Test func `the tool's search leaves the page and the recent searches alone`() async throws {
+        let store = AppStore()
+        let client = webAPIClient { _ in (200, searchJSON) }
+        let service = try SearchService(store: store, webAPI: { client }, defaults: #require(UserDefaults(suiteName: UUID().uuidString)))
+        // The page searches at the same time.
+        store.searchIsLoading = true
+
+        let matches = try await ToolAnswer.Match.all(in: service.results(for: "daft punk"), of: store, perKind: 5)
+
+        #expect(matches == [
+            .init(type: "track", uri: "spotify:track:0DiWol3AO6WpXZgp0goxAV", name: "One More Time", artist: "Daft Punk", album: "Discovery"),
+            .init(type: "artist", uri: "spotify:artist:4tZwfgrHOc3mvqYlEYSvVi", name: "Daft Punk"),
+            .init(type: "album", uri: "spotify:album:4m2880jivSbbyEGAKfITCa", name: "Random Access Memories", artist: "Daft Punk", year: "2013"),
+            .init(type: "playlist", uri: "spotify:playlist:5FPvD2X2jBM782H8zGgjT3", name: "Daft Punk Essentials", owner: "Daft Punk"),
+        ])
+        #expect(store.searchIsLoading)
+        #expect(store.searchResultsByQuery.isEmpty)
+        #expect(service.recentSearches.isEmpty)
+    }
+
+    @Test func `a search for one kind asks for that kind alone`() async throws {
+        let recorded = Recorder<URLRequest>()
+        let albumsOnly = try searchJSON(only: "albums")
+        let client = webAPIClient(recording: recorded) { _ in (200, albumsOnly) }
+        let service = try SearchService(store: AppStore(), webAPI: { client }, defaults: #require(UserDefaults(suiteName: UUID().uuidString)))
+
+        let results = try await service.results(for: "daft punk", kind: .albums)
+
+        #expect(results.ids == [.albums: ["4m2880jivSbbyEGAKfITCa"]])
+        let query = try #require(recorded.values.first?.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems)
+        #expect(query.contains(URLQueryItem(name: "type", value: "album")))
+    }
+
+    /// Playing it would do nothing.
+    @Test func `a track that does not play is no match`() {
+        let store = AppStore()
+        var track = track(id: "gone")
+        track.playability = .unplayable(reason: nil)
+        store.upsertTracks([track])
+
+        #expect(ToolAnswer.Match.all(in: SearchResults(albums: [], artists: [], playlists: [], tracks: [track]), of: store, perKind: 5).isEmpty)
+    }
+
     // MARK: - Top content
 
     /// The top lists answer in the same page shape as search, so the page is search's, with

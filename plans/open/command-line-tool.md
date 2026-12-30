@@ -1,7 +1,7 @@
 # A command-line tool that controls Spotifly
 
-Status: **Open**. Steps 1 and 2 and the settings of step 4 are built (2026-12-30), step 3 is not.
-One question is open, and needed before step 3: "Searches in the recent list"
+Status: **Open**. Steps 1 to 3 and the settings of step 4 are built (2026-12-30). The README, the
+website and the cask line are left
 Components: `Spotifly/SpotiflyApp.swift`, `Spotifly/ViewModels/PlaybackViewModel.swift`,
 `Spotifly/Store/Services/SearchService.swift`, `Spotifly/Views/PreferencesView.swift`, a new
 `Spotifly/CommandLine/`, and `Casks/spotifly.rb` in the tap
@@ -78,9 +78,10 @@ socket file. The tool sends one line of JSON and gets one line back.
   alone and does not listen. A Debug build therefore does not take over from the installed app.
 - The unit-test host and the demo mode do not listen.
 
-If no app answers, commands that play start the app the link belongs to, hidden and without
-taking the focus. They wait up to 20 seconds until it can play. `status`, `pause` and the others
-start nothing and say that Spotifly is not running.
+If no app answers, commands that play or search start the app the link belongs to, hidden and
+without taking the focus. Search is among them because an agent searches before it plays. Commands
+that play wait up to 20 seconds until the app can. `status`, `pause` and the others start nothing
+and say that Spotifly is not running.
 
 ### Commands
 
@@ -94,7 +95,7 @@ start nothing and say that Spotifly is not running.
 | `volume`, `volume 40`, `volume +10` | Reads or sets the active device's volume |
 | `shuffle on\|off`, `repeat off\|all\|one` | Sets the mode |
 | `queue add <uri or link>` | Adds a track, or an album's or playlist's tracks |
-| `search "Kid A" [--type album]` | Lists matches with their URIs |
+| `search "Kid A"` | Lists matches with their URIs, five of each kind; with `--album` and the like more of one kind |
 | `devices`, `device <name or id>` | Lists the Connect devices, or moves playback to one |
 | `status` | Track, position, device, volume, and whether the app is signed in and Soloist ready |
 | `quit` | Quits as ⌘Q does, so Soloist stops too |
@@ -131,30 +132,19 @@ place (`playbackDevice`). Seek and volume from the tool skip the debounce.
 The part of `SearchService` that fetches becomes a function that returns `SearchResults`. The search
 page and the tool both use it. The tool's results do not replace the page's, and a running search on
 the page does not block it. It uses the same source as the page, the listener's own Web API app if
-there is one.
+there is one. Tracks that do not play for the account are left out, since playing one does nothing.
+
+Spotify finds something for nearly every name, even for random letters. So `play --album` rarely
+fails for a wrong name but plays another album, and prints which.
 
 ### Searches in the recent list
 
-**Open, Ralph's decision.** Should a search from the tool appear among the recent searches on the
-search page? The first idea was to keep them out. Ralph is not sure: he usually started the search
-himself, through an agent, and wants to know what was searched for.
+Ralph's decision, 2026-12-30: a search from the tool does not appear among the recent searches on
+the search page. The list keeps ten entries, and an agent that tries five spellings would push out
+half of them. `play --album "Kid A"` searches too, though nobody asked for a list of matches.
 
-What matters for the choice:
-
-- The app cannot tell an agent from Ralph typing in a shell. It only knows "window" or "tool".
-- The list keeps ten entries. An agent that tries five spellings pushes out half of them.
-- `play --album "Kid A"` searches too, though nobody asked for a list of matches.
-
-| Option | For | Against |
-| --- | --- | --- |
-| A. Same list, no difference | Everything is visible, and a click repeats it. One line of code | An agent's attempts push out the searches typed in the window |
-| B. Same list, with a small terminal symbol | As A, and shows where a search came from | The stored list needs an origin per entry; the pushing out stays |
-| C. A list of its own below | Nothing is pushed out | A second list on the page, mostly empty for people who don't use the tool |
-| D. Not listed | The list stays as it is | Nobody sees what an agent searched for |
-
-Proposal: start with A, for `search` and for `play` by name. It matches the wish to see everything
-and is the least code. If the attempts turn out to crowd the list in daily use, B or a longer list
-can follow. The choice is made in one place, after the shared fetch, and blocks nothing else.
+The price is that nobody sees in the app what an agent searched for. The alternatives were the same
+list without a difference, the same list with a symbol for the tool, and a second list below.
 
 ### The link
 
@@ -197,7 +187,7 @@ Unit tests:
 - [x] Commands and answers survive the way through JSON; an unknown command gets its error.
 - [x] A refusal and a missing device each reach the caller with their code.
 - [ ] The window still shows a failed command in the player bar, and still only logs a refusal.
-- [ ] The tool's search leaves the page's results alone and works while the page searches.
+- [x] The tool's search leaves the page's results alone and works while the page searches.
 - [x] The link button replaces an old Spotifly link and refuses any other file.
 
 Live, quietly, on Soloist. Done with a Debug build on 2026-12-30 where ticked:
@@ -207,7 +197,8 @@ Live, quietly, on Soloist. Done with a Debug build on 2026-12-30 where ticked:
 - [x] `play <uri>` and `play` with Spotifly not running: it plays after 1.3 s at most, hidden. The
       screen was locked, so whether the focus stays was not seen.
 - [ ] The same commands after closing the window.
-- [ ] `play --album` with Spotifly not running: it starts hidden, plays, and does not take the focus.
+- [x] `play --playlist` with Spotifly not running: it starts hidden, plays after 2 s, and does not
+      take the focus. `search` answers after 1 s.
 - [ ] While a phone is active: pause and volume act on the phone, and `play <uri>` plays on Soloist.
 - [x] Without Soloist: a clear error, no hanging.
 - [ ] Signed out: the same.

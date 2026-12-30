@@ -11,6 +11,10 @@ import Foundation
 nonisolated enum ToolCommand: Codable, Equatable, Sendable {
     case resume
     case play(uri: String)
+    /// Searches one kind for a name and plays the first match.
+    case playFirst(SearchKind, named: String)
+    /// Searches one kind, or all.
+    case search(String, kind: SearchKind?)
     case pause
     case next
     case previous
@@ -27,10 +31,11 @@ nonisolated enum ToolCommand: Codable, Equatable, Sendable {
     case status
     case quit
 
-    /// Whether the command is worth starting the app for: only one that plays is.
+    /// Whether the command is worth starting the app for: one that plays is, and a search, which
+    /// finds what to play.
     var startsApp: Bool {
         switch self {
-        case .resume, .play: true
+        case .resume, .play, .playFirst, .search: true
         default: false
         }
     }
@@ -40,6 +45,9 @@ nonisolated enum ToolCommand: Codable, Equatable, Sendable {
 
     spotifly play                    Resume
     spotifly play <uri or link>      Play a track, album, artist or playlist
+    spotifly play --album <name>     Play the first match, and print it
+    spotifly search <name>           List matches with their URIs, five of each kind
+    spotifly search --album <name>   List more matches of one kind
     spotifly pause
     spotifly next
     spotifly previous
@@ -53,8 +61,10 @@ nonisolated enum ToolCommand: Codable, Equatable, Sendable {
     spotifly status                  Show what plays
     spotifly quit
 
-    Playing starts Spotifly if it does not run.
+    Playing and searching start Spotifly if it does not run.
 
+    --track, --album, --artist, --playlist
+                                     What to look for by name
     --json                           Print the answer as one JSON object
     --version
     -h, --help
@@ -75,14 +85,21 @@ nonisolated extension ToolCommand {
         }
     }
 
-    /// Reads the arguments after the tool's name, without its options.
+    /// Reads the arguments after the tool's name, without the options that suit every command.
     init(arguments: [String]) throws(UsageError) {
-        guard let name = arguments.first else { throw UsageError("No command given") }
-        let rest = Array(arguments.dropFirst())
+        let options = arguments.filter { $0.hasPrefix("--") }
+        let kinds = try options.map(Self.kind)
+        let words = arguments.filter { !$0.hasPrefix("--") }
+        guard let name = words.first else { throw UsageError("No command given") }
+        let rest = Array(words.dropFirst())
 
         switch (name, rest.count) {
+        case ("search", _) where kinds.count <= 1: self = try .search(Self.query(rest), kind: kinds.first)
+        case ("play", _) where kinds.count == 1: self = try .playFirst(kinds[0], named: Self.query(rest))
+        case _ where !options.isEmpty: throw UsageError("\(name) does not take \(options.joined(separator: " "))")
         case ("play", 0): self = .resume
-        case ("play", 1): self = try .play(uri: Self.uri(rest[0]))
+        // Several words are no link either, and this says so.
+        case ("play", _): self = try .play(uri: Self.uri(rest.joined(separator: " ")))
         case ("pause", 0): self = .pause
         case ("next", 0): self = .next
         case ("previous", 0): self = .previous
@@ -105,6 +122,20 @@ nonisolated extension ToolCommand {
             throw UsageError("Not a Spotify URI or link: \(text)")
         }
         return uri
+    }
+
+    private static func kind(_ option: String) throws(UsageError) -> SearchKind {
+        guard let kind = SearchKind.allCases.first(where: { "--" + $0.word == option }) else {
+            throw UsageError("Not an option: \(option)")
+        }
+        return kind
+    }
+
+    /// A name to search for, in quotation marks or not.
+    private static func query(_ words: [String]) throws(UsageError) -> String {
+        let query = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { throw UsageError("No name given to search for") }
+        return query
     }
 
     private static func choice<Value>(_ word: String, of values: [String: Value]) throws(UsageError) -> Value {

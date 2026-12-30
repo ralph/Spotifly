@@ -53,7 +53,7 @@ nonisolated struct WebAPIClient: Sendable {
     func search(_ query: String, types: [SearchKind], offset: Int = 0) async throws -> WebAPISearchResponse {
         try await get("search", [
             URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "type", value: types.map(\.webAPIType).joined(separator: ",")),
+            URLQueryItem(name: "type", value: types.map(\.word).joined(separator: ",")),
             URLQueryItem(name: "market", value: "from_token"),
             URLQueryItem(name: "limit", value: String(Self.pageLimit)),
             URLQueryItem(name: "offset", value: String(offset)),
@@ -132,17 +132,6 @@ nonisolated enum WebAPIError: Error, LocalizedError, Equatable {
         case .signInAgain: String(localized: "webapi.error.sign_in_again")
         case .rateLimited: String(localized: "webapi.error.rate_limited")
         case let .requestFailed(status, detail): "Spotify rejected the request (HTTP \(status)): \(detail)"
-        }
-    }
-}
-
-extension SearchKind {
-    nonisolated var webAPIType: String {
-        switch self {
-        case .tracks: "track"
-        case .albums: "album"
-        case .artists: "artist"
-        case .playlists: "playlist"
         }
     }
 }

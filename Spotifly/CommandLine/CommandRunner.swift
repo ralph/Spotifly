@@ -36,6 +36,8 @@ final class CommandRunner {
         switch command {
         case .resume: try await playback.perform(.resume)
         case let .play(uri): try await playback.perform(.play(uri: uri))
+        case let .playFirst(kind, name): answer.matches = try await [playFirst(kind, named: name)]
+        case let .search(name, kind): answer.matches = try await matches(for: name, kind: kind)
         case .pause: try await playback.perform(.pause)
         case .next: try await playback.perform(.next)
         case .previous: try await playback.perform(.previous)
@@ -52,6 +54,20 @@ final class CommandRunner {
         case .quit: try await quit()
         }
         return answer
+    }
+
+    private func matches(for name: String, kind: SearchKind?) async throws -> [ToolAnswer.Match] {
+        guard let session = auth.sessions.current else { throw ToolAnswer.Failure.notSignedIn }
+        let results = try await session.searchService.results(for: name, kind: kind)
+        return ToolAnswer.Match.all(in: results, of: session.store, perKind: kind == nil ? SearchResults.overviewLimit : .max)
+    }
+
+    private func playFirst(_ kind: SearchKind, named name: String) async throws -> ToolAnswer.Match {
+        guard let match = try await matches(for: name, kind: kind).first else {
+            throw ToolAnswer.Failure(code: "no_match", message: "No \(kind.word) matches \(name)")
+        }
+        try await playback.perform(.play(uri: match.uri))
+        return match
     }
 
     private func volume() throws -> Int {
@@ -115,6 +131,7 @@ final class CommandRunner {
 
         guard command != .status else { return }
         guard auth.sessions.current != nil else { throw ToolAnswer.Failure.notSignedIn }
+        if case .search = command { return }
         await playback.initializeIfNeeded()
         await wait(until: deadline) { player.connection?.isConnected == true && player.hasDevices }
         // Without an active device, only Soloist can play.
@@ -147,6 +164,29 @@ final class CommandRunner {
 private extension ToolAnswer.Device {
     init(_ device: Device) {
         self.init(id: device.id, name: device.name, type: device.type, active: device.isActive, volume: device.volumePercent)
+    }
+}
+
+extension ToolAnswer.Match {
+    /// The first `perKind` results of each kind, without tracks that do not play.
+    static func all(in results: SearchResults, of store: AppStore, perKind: Int) -> [Self] {
+        SearchKind.allCases.flatMap { kind in
+            results.ids(for: kind).compactMap { match(kind, id: $0, of: store) }.prefix(perKind)
+        }
+    }
+
+    private static func match(_ kind: SearchKind, id: String, of store: AppStore) -> Self? {
+        switch kind {
+        case .tracks:
+            store.tracks[id].flatMap { $0.isPlayable ? $0 : nil }
+                .map { Self(type: kind.word, uri: $0.uri, name: $0.name, artist: $0.artistName, album: $0.albumName) }
+        case .artists:
+            store.artists[id].map { Self(type: kind.word, uri: $0.uri, name: $0.name) }
+        case .albums:
+            store.albums[id].map { Self(type: kind.word, uri: $0.uri, name: $0.name, artist: $0.artistName, year: $0.releaseYear) }
+        case .playlists:
+            store.playlists[id].map { Self(type: kind.word, uri: $0.uri, name: $0.name, owner: $0.ownerName) }
+        }
     }
 }
 

@@ -18,26 +18,20 @@ enum ToolClient {
     }
 
     static func run(_ given: [String]) -> Int32 {
-        // Not every dash is an option: `volume -10`.
-        let options = given.filter { $0.hasPrefix("--") || $0 == "-h" }
-        let arguments = given.filter { !options.contains($0) }
-        let asJSON = options.contains("--json")
+        let asJSON = given.contains("--json")
 
-        if options.contains("--help") || options.contains("-h") || arguments == ["help"] {
+        if given.contains("--help") || given.contains("-h") || given == ["help"] {
             print(ToolCommand.usage)
             return ExitCode.done
         }
-        if options.contains("--version") {
+        if given.contains("--version") {
             let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
             print("spotifly \(DeviceInfo.appVersion) (\(build))")
             return ExitCode.done
         }
 
         do {
-            if let unknown = options.first(where: { $0 != "--json" }) {
-                throw ToolCommand.UsageError("Not an option: \(unknown)")
-            }
-            let answer = try ask(ToolCommand(arguments: arguments))
+            let answer = try ask(ToolCommand(arguments: given.filter { $0 != "--json" }))
             show(answer, asJSON: asJSON)
             return answer.ok ? ExitCode.done : ExitCode.failed
         } catch let error as ToolCommand.UsageError {
