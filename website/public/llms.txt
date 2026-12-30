@@ -4,7 +4,7 @@
 > and AI agents play music, search Spotify, set the volume, choose the device and read what plays.
 
 - Needs macOS 26 or later, a Mac with Apple silicon, and Spotify Premium.
-- The command needs a Spotifly newer than 2.1.0. `spotifly --version` prints the version.
+- The command needs Spotifly 2.2.0 or later. `spotifly --version` prints the version.
 - Source and documentation: https://github.com/ralph/Spotifly
 - Not affiliated with Spotify.
 

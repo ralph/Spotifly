@@ -160,8 +160,8 @@ spotifly status --json            # what plays, for scripts
 
 **Install.** Homebrew installs the command with the app. After a download, open **Settings → Command
 Line** and choose a folder your terminal searches. Without installing anything, the full path works:
-`/Applications/Spotifly.app/Contents/Resources/spotifly`. The command needs a Spotifly newer than
-2.1.0.
+`/Applications/Spotifly.app/Contents/Resources/spotifly`. The command needs Spotifly 2.2.0 or
+later.
 
 **For scripts and agents.** Every command takes `--json` and prints one object. The exit code is 0
 when it worked, 1 when it failed, 3 when Spotifly does not run, and 64 for a wrong call. Spotify
