@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What another device plays is read with less memory.** Protobuf messages, such as the cluster update after each change of playback and the library's saved items, are read in place instead of being copied at every level.
 - **A sorted track table redraws faster.** The table sorts its rows again on every redraw, such as after a click on a row. Its own comparator does that in about a quarter of the time.
 
+### Fixed
+- **A large push about what another device plays is read whole.** Unpacked, it was cut off at 256 KB without a word.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added
