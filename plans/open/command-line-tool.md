@@ -1,7 +1,7 @@
 # A command-line tool that controls Spotifly
 
-Status: **Open**. Steps 1 to 3 and the settings of step 4 are built (2026-12-30). The README, the
-website and the cask line are left
+Status: **Open**. All four steps are built (2026-12-30). Left: the cask line right after the release,
+and the open checks below
 Components: `Spotifly/SpotiflyApp.swift`, `Spotifly/ViewModels/PlaybackViewModel.swift`,
 `Spotifly/Store/Services/SearchService.swift`, `Spotifly/Views/PreferencesView.swift`, a new
 `Spotifly/CommandLine/`, and `Casks/spotifly.rb` in the tap
@@ -178,6 +178,11 @@ One PR each, in this order:
 2. The two roles, the socket, and every command except the ones that search. The link is made by hand.
 3. `search` and `play` by name, with the decision on the recent list.
 4. The Settings tab, the README and the website. The cask line follows the release.
+
+The README and the website wait for the release, since they send people and agents after a command
+that 2.1.0 does not have. They also say that Homebrew installs the command, so the order is: publish
+the release, add the cask line, then merge them. The website has the same facts for agents in
+`website/public/llms.txt`.
 
 ## Verification
 

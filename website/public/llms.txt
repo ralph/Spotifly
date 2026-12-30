@@ -1,0 +1,70 @@
+# Spotifly
+
+> A native Spotify player for macOS, free and open source. It has a command-line tool, `spotifly`, with which scripts
+> and AI agents play music, search Spotify, set the volume, choose the device and read what plays.
+
+- Needs macOS 26 or later, a Mac with Apple silicon, and Spotify Premium.
+- The command needs a Spotifly newer than 2.1.0. `spotifly --version` prints the version.
+- Source and documentation: https://github.com/ralph/Spotifly
+- Not affiliated with Spotify.
+
+## Command line
+
+Is it installed? `command -v spotifly`. If not, this path works if Spotifly is in the Applications folder:
+`/Applications/Spotifly.app/Contents/Resources/spotifly`
+
+Play an album by its name. It plays the first match and prints which one:
+
+    spotifly play --album "Kid A Radiohead"
+
+Search first, then play one of the matches:
+
+    spotifly search --album "Kid A" --json
+    spotifly play <uri>
+
+What plays now, with the device and its volume:
+
+    spotifly status --json
+
+Control the playback:
+
+    spotifly pause
+    spotifly next
+    spotifly volume 40
+    spotifly devices
+    spotifly device "Living Room"
+
+- `spotifly --help` lists all commands, also those for shuffle, repeat, the queue and the position in a track.
+- `--track`, `--album`, `--artist` and `--playlist` say what a name stands for, in `play` and `search`.
+- Playing and searching start Spotifly hidden if it does not run. The other commands start nothing.
+- Spotify finds something for nearly every name, so compare the printed match with what was asked for.
+- The volume is a number from 0 to 100, or a change such as +10.
+- With no active device, `play` plays on this Mac through Soloist, and `volume` fails with `no_active_device`.
+- A command that worked was accepted by Spotify. `status` shows its effect a moment later.
+- Exit codes: 0 done; 1 failed; 3 Spotifly does not run; 64 wrong call.
+- The command adds to the queue and controls playback. It does not change playlists or the library, and its searches do
+  not appear among the recent searches in the app.
+
+### The JSON
+
+`--json` prints one object with `schema` (1) and `ok`, and depending on the command:
+
+- `matches`: `type`, `uri`, `name`, and `artist`, `album`, `year` or `owner` where the kind has one. From `search`, and
+  from `play` with a name.
+- `status`: `signed_in`, `connected`, `soloist`, `version`, `pid`, `device`, and `playback` with `playing`, `uri`, `name`,
+  `artist`, `album`, `position_ms`, `duration_ms`, `shuffle` and `repeat_mode`.
+- `devices`: `id`, `name`, `type`, `active`, `volume`.
+- `error`: `code` and `message`. Codes stay the same between versions, among them `not_running`, `not_signed_in`,
+  `no_active_device`, `no_such_device`, `no_match`, `soloist_not_set_up`, `volume_fixed` and `declined`.
+
+## How a person installs it
+
+1. Install Spotifly: `brew install ralph/spotifly/spotifly`, or download it from
+   https://github.com/ralph/Spotifly/releases/latest and move it to the Applications folder.
+2. Open it and click Connect with Spotify. To play on the Mac itself, set up Soloist, Spotify's own player, in
+   Settings → Playback, and choose Spotifly once as the device in the Spotify app on the phone. Without Soloist,
+   Spotifly controls the other Spotify devices of the account.
+3. Homebrew also installs the command. After a download, open Settings → Command Line in Spotifly, click
+   Choose Folder…, and pick a folder the terminal searches, such as /opt/homebrew/bin.
+
+Step 3 is optional: the full path above works without it.
