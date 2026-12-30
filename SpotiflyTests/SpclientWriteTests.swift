@@ -46,6 +46,32 @@ struct PlaylistRowTests {
         #expect(try rows.indices(ofUids: ["96464a0ca923b139", "ba54ede2bd85ae93"]) == [3, 0])
     }
 
+    @Test func `one answer gives a playlist's details and its rows`() async throws {
+        let api = playlistRowsStub(rows: #"{"revision":"r","length":1,"attributes":{"name":"Mix"},"ownerUsername":"o","contents":{"items":[{"uri":"spotify:track:a"}]}}"#)
+
+        let (details, rows) = try await api.playlist(id: "p")
+
+        #expect(details.attributes?.name == "Mix")
+        #expect(details.ownerUsername == "o")
+        #expect(details.length == 1)
+        #expect(rows.revision == "r")
+        #expect(rows.rows.map(\.uri) == ["spotify:track:a"])
+    }
+
+    /// A list cut short would put the wrong song at an index; a read of the first rows is short
+    /// on purpose.
+    @Test func `a read of every row is refused when the answer is cut short`() async throws {
+        let api = playlistRowsStub(rows: #"{"revision":"r","contents":{"truncated":true,"items":[{"uri":"spotify:track:a"}]}}"#)
+
+        await #expect(throws: SpclientError.self) { try await api.playlist(id: "p") }
+        await #expect(throws: SpclientError.self) { try await api.playlistRows(id: "p") }
+        #expect(try await api.firstRows(id: "p", length: 1).rows.count == 1)
+    }
+
+    @Test func `an answer that is no playlist is malformed`() async {
+        await #expect(throws: SpclientError.self) { try await playlistRowsStub(rows: "[]").playlist(id: "p") }
+    }
+
     /// The second copy of A is removed and the first stays, highest index first, against the
     /// revision read, which sits beside the deltas: inside one it is ignored and the service
     /// answers 400.
