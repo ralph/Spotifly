@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Runs on macOS 26 too.** macOS 27 was needed for the built-in player's audio output, which went with that player in 2.0. The deployment target is 26.0. The build stays arm64 only, as Soloist is, which the project now sets itself: for macOS 26 Xcode would build for Intel as well ([#283](https://github.com/ralph/Spotifly/issues/283)).
 - **Long playlists open with less work on the main thread.** A row's id is written as hex digit by digit instead of through `String(format:)` for each byte. The answer with the rows is decoded once instead of three times, and off the main thread.
 - **What another device plays is read with less memory.** Protobuf messages, such as the cluster update after each change of playback and the library's saved items, are read in place instead of being copied at every level.
 - **A sorted track table redraws faster.** The table sorts its rows again on every redraw, such as after a click on a row. Its own comparator does that in about a quarter of the time.
