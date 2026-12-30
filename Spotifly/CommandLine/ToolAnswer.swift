@@ -18,6 +18,8 @@ nonisolated struct ToolAnswer: Codable, Equatable, Sendable {
     var status: Status?
     var devices: [Device]?
     var volume: Int?
+    /// What a search found, or the one match that plays.
+    var matches: [Match]?
 
     init() {}
 
@@ -43,6 +45,8 @@ nonisolated struct ToolAnswer: Codable, Equatable, Sendable {
             case PlaybackRefusal.notConnected: ("not_connected", "Spotifly is not connected to Spotify")
             case PlaybackRefusal.noActiveDevice: ("no_active_device", "No device is active")
             case PlaybackRefusal.volumeFixed: ("volume_fixed", "The active device controls its own volume")
+            case WebAPIError.needsOwnApp:
+                ("needs_own_app", "Spotify no longer answers this search for Spotifly. Connect your own Spotify app in Settings → General")
             case let error as SpclientError where error.isDeclined: ("declined", error.localizedDescription)
             default: ("failed", error.localizedDescription)
             }
@@ -64,6 +68,20 @@ nonisolated struct ToolAnswer: Codable, Equatable, Sendable {
         let type: String
         let active: Bool
         let volume: Int?
+    }
+
+    struct Match: Codable, Equatable {
+        /// `track`, `artist`, `album` or `playlist`.
+        let type: String
+        let uri: String
+        let name: String
+        var artist: String?
+        /// A track's.
+        var album: String?
+        /// An album's.
+        var year: String?
+        /// A playlist's.
+        var owner: String?
     }
 
     struct Status: Codable, Equatable {
@@ -111,6 +129,8 @@ nonisolated extension ToolAnswer {
             status.text
         } else if let devices {
             devices.isEmpty ? "No devices." : devices.map(\.text).joined(separator: "\n")
+        } else if let matches {
+            matches.isEmpty ? "No matches." : matches.map(\.text).joined(separator: "\n")
         } else {
             volume.map(String.init)
         }
@@ -120,6 +140,14 @@ nonisolated extension ToolAnswer {
 nonisolated extension ToolAnswer.Device {
     var text: String {
         [active ? "* " : "  ", name, " (", type, ")", volume.map { ", volume \($0)" } ?? "", "  ", id].joined()
+    }
+}
+
+nonisolated extension ToolAnswer.Match {
+    var text: String {
+        let detail = (album ?? year).map { " (\($0))" } ?? ""
+        return type.padding(toLength: 10, withPad: " ", startingAt: 0)
+            + [name, artist ?? owner].compactMap(\.self).joined(separator: " – ") + detail + "  " + uri
     }
 }
 

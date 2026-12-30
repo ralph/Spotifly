@@ -425,6 +425,10 @@ struct SearchResults: Encodable {
     /// The kinds whose last page came back short, so there is nothing more to load.
     private(set) var exhausted: Set<SearchKind> = []
 
+    /// How many of each kind are shown where all kinds are, on the search page and by the
+    /// command-line tool.
+    static let overviewLimit = 5
+
     var trackIds: [String] {
         ids(for: .tracks)
     }

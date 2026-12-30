@@ -14,6 +14,12 @@ struct ToolCommandTests {
         ("play", .resume),
         ("play spotify:album:4u8aQo4fvnjCiQGQcITG85", .play(uri: "spotify:album:4u8aQo4fvnjCiQGQcITG85")),
         ("play https://open.spotify.com/album/4u8aQo4fvnjCiQGQcITG85?si=x", .play(uri: "spotify:album:4u8aQo4fvnjCiQGQcITG85")),
+        ("play --album Kid A", .playFirst(.albums, named: "Kid A")),
+        ("play Kid A --track", .playFirst(.tracks, named: "Kid A")),
+        ("play --artist Radiohead", .playFirst(.artists, named: "Radiohead")),
+        ("play --playlist Focus", .playFirst(.playlists, named: "Focus")),
+        ("search Kid A", .search("Kid A", kind: nil)),
+        ("search --album Kid A", .search("Kid A", kind: .albums)),
         ("pause", .pause),
         ("next", .next),
         ("previous", .previous),
@@ -50,7 +56,8 @@ struct ToolCommandTests {
     @Test(arguments: [
         "", "dance", "play this", "play a b", "pause now", "seek", "seek abc", "seek 1:-30", "seek 1:75", "volume loud",
         "volume 101", "volume -", "shuffle", "shuffle maybe", "repeat always", "queue", "queue spotify:track:x",
-        "queue add", "device", "status x",
+        "queue add", "device", "status x", "search", "search --album", "play --album", "play --album --track x",
+        "search --typo x", "pause --album", "status --typo",
     ])
     func `a wrong call is refused`(line: String) {
         #expect(throws: ToolCommand.UsageError.self) {
@@ -144,6 +151,7 @@ struct ToolAnswerTests {
         #expect(ToolAnswer.Failure(PlaybackRefusal.noActiveDevice).code == "no_active_device")
         #expect(ToolAnswer.Failure(PlaybackRefusal.volumeFixed).code == "volume_fixed")
         #expect(ToolAnswer.Failure(SpclientError.requestFailed(403, "restricted")).code == "declined")
+        #expect(ToolAnswer.Failure(WebAPIError.needsOwnApp).code == "needs_own_app")
         #expect(ToolAnswer.Failure(SpclientError.requestFailed(500, "")).code == "failed")
         #expect(ToolAnswer.Failure(URLError(.notConnectedToInternet)).code == "failed")
     }
@@ -165,6 +173,25 @@ struct ToolAnswerTests {
 
         status.signedIn = false
         #expect(status.text == "Spotifly is not signed in.")
+    }
+
+    @Test func `matches read as text, each with its uri`() {
+        var answer = ToolAnswer()
+        answer.matches = [
+            .init(type: "track", uri: "spotify:track:1", name: "Idioteque", artist: "Radiohead", album: "Kid A"),
+            .init(type: "artist", uri: "spotify:artist:2", name: "Radiohead"),
+            .init(type: "album", uri: "spotify:album:3", name: "Kid A", artist: "Radiohead", year: "2000"),
+            .init(type: "playlist", uri: "spotify:playlist:4", name: "Focus", owner: "Spotify"),
+        ]
+        #expect(answer.text == """
+        track     Idioteque – Radiohead (Kid A)  spotify:track:1
+        artist    Radiohead  spotify:artist:2
+        album     Kid A – Radiohead (2000)  spotify:album:3
+        playlist  Focus – Spotify  spotify:playlist:4
+        """)
+
+        answer.matches = []
+        #expect(answer.text == "No matches.")
     }
 
     @Test func `JSON is written with fixed names`() {
