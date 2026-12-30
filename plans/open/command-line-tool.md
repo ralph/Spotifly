@@ -1,7 +1,7 @@
 # A command-line tool that controls Spotifly
 
-Status: **Open**. Steps 1 and 2 are built (2026-12-30), 3 and 4 are not. One question is open, and
-needed before step 3: "Searches in the recent list"
+Status: **Open**. Steps 1 and 2 and the settings of step 4 are built (2026-12-30), step 3 is not.
+One question is open, and needed before step 3: "Searches in the recent list"
 Components: `Spotifly/SpotiflyApp.swift`, `Spotifly/ViewModels/PlaybackViewModel.swift`,
 `Spotifly/Store/Services/SearchService.swift`, `Spotifly/Views/PreferencesView.swift`, a new
 `Spotifly/CommandLine/`, and `Casks/spotifly.rb` in the tap
@@ -162,14 +162,15 @@ can follow. The choice is made in one place, after the shared fetch, and blocks 
   not come before the release that has the tool: 2.1.0 has no such script. `cask.yml` changes only
   the version and the checksum, so this is one commit by hand in the tap, right after that release is
   published.
-- **Settings → General**: a "Command Line" section shows where `spotifly` links to, with a button that
-  creates the link. It uses `/opt/homebrew/bin` if the user can write there. Otherwise it shows the
-  `sudo ln -s` command for `/usr/local/bin` to copy, since that folder belongs to root. It replaces a
-  link into a `Spotifly.app`, and never another file.
+- **Settings → Command Line**: a tab that links to the script from a folder the user picks, with
+  `/opt/homebrew/bin` offered first. It also copies the `sudo` line for `/usr/local/bin`, since that
+  folder belongs to root, and the script's full path for use without a link. It replaces a link to a
+  Spotifly, and never another file. The tab is the install window of the `app-cli` skill, with the
+  texts in the app's own catalog.
 - Both make the same link, and Homebrew accepts one that already points to its target, by its source
   code.
-- macOS can run an app from a random read-only path until it is moved to Applications. The button is
-  off then, and says why.
+- macOS can run an app from a random read-only path until it is moved to Applications. The tab then
+  asks to move it, and offers no link.
 
 ### Not chosen
 
@@ -186,7 +187,7 @@ One PR each, in this order:
 1. Playback commands that report how they ended. Nothing changes in the window.
 2. The two roles, the socket, and every command except the ones that search. The link is made by hand.
 3. `search` and `play` by name, with the decision on the recent list.
-4. The Settings section, the README and the website. The cask line follows the release.
+4. The Settings tab, the README and the website. The cask line follows the release.
 
 ## Verification
 
@@ -197,7 +198,7 @@ Unit tests:
 - [x] A refusal and a missing device each reach the caller with their code.
 - [ ] The window still shows a failed command in the player bar, and still only logs a refusal.
 - [ ] The tool's search leaves the page's results alone and works while the page searches.
-- [ ] The link button replaces an old Spotifly link and refuses any other file.
+- [x] The link button replaces an old Spotifly link and refuses any other file.
 
 Live, quietly, on Soloist. Done with a Debug build on 2026-12-30 where ticked:
 

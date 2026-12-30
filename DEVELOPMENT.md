@@ -80,7 +80,8 @@ binary directly to read it, and filter by module — `AGENTS.md` lists the prefi
 
 Started with a command, the app's executable is the command-line tool instead
 (`Spotifly/CommandLine/`). A script in the app, `Contents/Resources/spotifly`, starts it, and a link
-in your PATH goes to the script. It controls the running app, so playback can be tested without the UI:
+in your PATH goes to the script. Settings → Command Line makes that link. The tool controls the
+running app, so playback can be tested without the UI:
 
 ```bash
 ln -s "<the build>/Spotifly.app/Contents/Resources/spotifly" ~/.local/bin/spotifly

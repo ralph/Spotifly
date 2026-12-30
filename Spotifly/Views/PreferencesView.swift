@@ -2,7 +2,7 @@
 //  PreferencesView.swift
 //  Spotifly
 //
-//  The settings window: General, Playback and Shortcuts, with the version at its foot
+//  The settings window: General, Playback, Shortcuts and Command Line, with the version at its foot
 //
 
 import SwiftUI
@@ -27,6 +27,11 @@ struct PreferencesView: View {
             Tab("preferences.shortcuts", systemImage: "command") {
                 ShortcutsSettingsView()
                     .settingsPage(height: 420)
+            }
+
+            Tab("preferences.command_line", systemImage: "terminal") {
+                CommandLineSettingsView()
+                    .settingsPage(height: 380)
             }
         }
     }
