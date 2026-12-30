@@ -15,8 +15,9 @@ final nonisolated class LocalSocket {
 
     private let descriptor: Int32
 
-    /// Nil if nobody listens at `path`.
-    init?(path: String = LocalSocket.path) {
+    /// Nil if nobody listens at `path`. In a sandbox without network access, such as an agent's, it
+    /// throws: macOS forbids the connection there, whether somebody listens or not.
+    init?(path: String = LocalSocket.path) throws {
         descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return nil }
         // An app that quits meanwhile is an error to report, not a signal that ends the tool.
@@ -26,7 +27,10 @@ final nonisolated class LocalSocket {
         // takes long, at one request per track.
         var limit = timeval(tv_sec: 300, tv_usec: 0)
         setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-        guard Self.withAddress(of: path, { connect(descriptor, $0, $1) }) == 0 else { return nil }
+        guard Self.withAddress(of: path, { connect(descriptor, $0, $1) }) == 0 else {
+            if errno == EPERM { throw ToolAnswer.Failure.sandboxed }
+            return nil
+        }
     }
 
     deinit {
@@ -50,7 +54,10 @@ final nonisolated class LocalSocket {
             buffer.copyBytes(from: path.utf8)
             return true
         }
-        guard fits else { return -1 }
+        guard fits else {
+            errno = ENAMETOOLONG
+            return -1
+        }
         return withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }

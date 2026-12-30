@@ -26,7 +26,7 @@ final class CommandServer {
 
     func start() {
         // Another Spotifly has it, such as the installed one beside a Debug build.
-        guard LocalSocket(path: path) == nil else {
+        guard (try? LocalSocket(path: path)) == nil else {
             debugLog("CommandServer", "Another Spotifly listens at \(path)")
             return
         }
