@@ -138,11 +138,16 @@ struct CommandRunnerTests {
 struct CommandServerTests {
     private let path = NSTemporaryDirectory() + "s\(UInt16.random(in: 0 ... .max)).sock"
 
+    /// On a dispatch queue, as it blocks: a few at once on Swift's own threads leave a Mac with
+    /// few cores none for the server.
     private func ask(_ line: String) async throws -> ToolAnswer? {
         let path = path
-        return try await Task.detached {
-            try LocalSocket(path: path)?.ask(Data(line.utf8)).flatMap { try JSONDecoder().decode(ToolAnswer.self, from: $0) }
-        }.value
+        let answer = try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(with: Result { try LocalSocket(path: path)?.ask(Data(line.utf8)) })
+            }
+        }
+        return try answer.map { try JSONDecoder().decode(ToolAnswer.self, from: $0) }
     }
 
     /// Asks until the listener is up, which takes a moment.
