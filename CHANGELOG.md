@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`spotifly` says when a sandbox keeps it from Spotifly.** An agent's sandbox without network access, such as Codex's, also forbids the connection to the app's socket file. The command took that for an app that does not run: it said so, or tried to start the app and gave up after up to 20 seconds. It now fails at once with the code `sandboxed` and says to run it outside the sandbox.
+- **Installing `spotifly` replaces nothing but its own link.** The line that Settings → Command Line copies for the terminal overwrote any file named `spotifly` in `/usr/local/bin`; it now stops with "File exists". To set the command up again there, delete the old link first. Choosing a folder replaced a link to a `spotifly` in any app; now it must be Spotifly's.
 
 ## [2.2.0] - 2026-12-30
 
