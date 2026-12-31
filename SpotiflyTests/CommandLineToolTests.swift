@@ -79,7 +79,7 @@ struct LauncherTests {
 
 /// The link the settings make.
 struct CommandLineToolTests {
-    private let script = URL(filePath: "/Applications/Some App.app/Contents/Resources/spotifly")
+    private let script = URL(filePath: "/Applications/My Apps/Spotifly.app/Contents/Resources/spotifly")
 
     private func withFolder(_ body: (URL) throws -> Void) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -103,16 +103,19 @@ struct CommandLineToolTests {
         }
     }
 
-    @Test(arguments: [true, false]) func `another file of that name stays`(isLink: Bool) throws {
+    /// None stands for a file that is no link.
+    @Test(arguments: [nil, "/bin/ls", "/Applications/Other.app/Contents/Resources/spotifly"])
+    func `another file of that name stays`(linkedTo destination: String?) throws {
         try withFolder { folder in
             let path = folder.appending(path: "spotifly").path
-            if isLink {
-                try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: "/bin/ls")
+            if let destination {
+                try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: destination)
             } else {
                 try Data("mine".utf8).write(to: URL(filePath: path))
             }
             #expect(throws: CommandLineTool.InstallError.nameTaken) { try CommandLineTool.install(in: folder, script: script) }
-            #expect(FileManager.default.fileExists(atPath: path))
+            #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: path)) == destination)
+            #expect((try? FileManager.default.attributesOfItem(atPath: path)) != nil)
         }
     }
 
@@ -124,7 +127,7 @@ struct CommandLineToolTests {
 
     @Test func `the terminal's command quotes the path`() {
         #expect(CommandLineTool.installCommand(script: script.path)
-            == "sudo mkdir -p /usr/local/bin && sudo ln -nsf '\(script.path)' /usr/local/bin/spotifly")
+            == "sudo mkdir -p /usr/local/bin && sudo ln -ns '\(script.path)' /usr/local/bin/spotifly")
         #expect(CommandLineTool.quoted("/Ralph's Apps/x") == #"'/Ralph'\''s Apps/x'"#)
     }
 }

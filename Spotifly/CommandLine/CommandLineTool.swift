@@ -28,7 +28,7 @@ nonisolated enum CommandLineTool {
         let link = folder.appending(path: name, directoryHint: .notDirectory)
         if (try? files.attributesOfItem(atPath: link.path)) != nil {
             guard let destination = try? files.destinationOfSymbolicLink(atPath: link.path),
-                  destination.hasSuffix(".app/Contents/Resources/\(name)")
+                  destination.split(separator: "/").suffix(4) == script.path.split(separator: "/").suffix(4)
             else { throw .nameTaken }
             guard (try? files.removeItem(at: link)) != nil else { throw .notWritable }
         }
@@ -36,9 +36,9 @@ nonisolated enum CommandLineTool {
     }
 
     /// For the terminal: links to `script` from a folder every shell searches, which takes an
-    /// administrator.
+    /// administrator. Without `-f`, so it fails if there is a file with this name already.
     static func installCommand(script: String) -> String {
-        "sudo mkdir -p /usr/local/bin && sudo ln -nsf \(quoted(script)) /usr/local/bin/\(name)"
+        "sudo mkdir -p /usr/local/bin && sudo ln -ns \(quoted(script)) /usr/local/bin/\(name)"
     }
 
     /// For a shell, with quotation marks only if it needs them.
