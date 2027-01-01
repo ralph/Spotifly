@@ -190,7 +190,7 @@ struct TrackTable: View {
 
             TableColumn(Text(verbatim: "")) { row in
                 RowActions(row: row, menu: menu(for: row))
-                .modifier(cellEnvironment)
+                    .modifier(cellEnvironment)
             }
             .width(56)
         } rows: {

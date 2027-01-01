@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **More of the app works with VoiceOver and the keyboard.** The track menu has Play, and in one's own playlist Move Up and Move Down, which only dragging did. The start page's top tracks take focus and play with Return. VoiceOver names the playing row, why a song does not play, where a row of the queue comes from, headings, and errors shown in a page. Repeat shows a dot while it is on with Differentiate Without Color, and the playing row's waveform stands still with Reduce Motion.
+
 ### Changed
 - **A track table selects one row.** The menu and its actions act on one. With several selected, they took any one of them, and could remove another song than the one clicked.
 
