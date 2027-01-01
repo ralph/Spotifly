@@ -146,8 +146,15 @@ final class SoloistEngine {
         await start()
     }
 
+    /// Starts Soloist for the account that signed in. One a logout stopped as it was being
+    /// downloaded ends first; it gives up.
+    func startForSignIn() async {
+        await startToEnd()
+        await start()
+    }
+
     /// Starts Soloist if it is set up and not running: installs or renews the build first.
-    func start() async {
+    private func start() async {
         #if DEBUG
             // The demo's Soloist only looks ready (`showDemo`); the real one would play for the account.
             if DemoLibrary.isOn { return }
