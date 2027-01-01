@@ -472,6 +472,6 @@ nonisolated enum PlaylistCoverError: Error, LocalizedError {
     case notAnImage
 
     var errorDescription: String? {
-        "The file is not an image Spotifly can read"
+        String(localized: "error.cover_not_an_image")
     }
 }

@@ -301,6 +301,7 @@
 "error.delete_playlist %@" = "Playlist konnte nicht gelöscht werden: %@";
 "error.unfollow_playlist %@" = "Playlist konnte nicht entfolgt werden: %@";
 "error.update_playlist %@" = "Playlist konnte nicht aktualisiert werden: %@";
+"error.cover_not_an_image" = "Spotifly kann diese Datei nicht als Bild lesen";
 "error.reorder_tracks %@" = "Titel konnten nicht neu sortiert werden: %@";
 "error.remove_album %@" = "Album konnte nicht entfernt werden: %@";
 "error.save_album %@" = "Album konnte nicht gesichert werden: %@";
