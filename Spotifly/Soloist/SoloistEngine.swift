@@ -179,6 +179,8 @@ final class SoloistEngine {
             guard stops == stopsBefore else { throw CancellationError() }
             status = .starting
             await stopLeftoverChild()
+            // After it: a leftover child is known by its executable's path, which goes with its build.
+            SoloistInstaller.removeBuilds(in: Self.root, except: build)
             watchOutputs()
             if Self.isGone(outputDevice, from: AudioOutputs.shared.devices) {
                 forgetOutputDevice()
@@ -209,13 +211,10 @@ final class SoloistEngine {
             // A failed renewal leaves the old build running until the next launch tries again.
             status = .installing
             guard let fresh = try? await SoloistInstaller.install(into: Self.root) else { return build }
-            SoloistInstaller.removeBuilds(in: Self.root, except: fresh)
             return fresh
         }
         status = .installing
-        let fresh = try await SoloistInstaller.install(into: Self.root)
-        SoloistInstaller.removeBuilds(in: Self.root, except: fresh)
-        return fresh
+        return try await SoloistInstaller.install(into: Self.root)
     }
 
     // MARK: - The process
@@ -348,7 +347,7 @@ final class SoloistEngine {
         do {
             let fresh = try await SoloistInstaller.install(into: Self.root)
             await stop()
-            SoloistInstaller.removeBuilds(in: Self.root, except: fresh)
+            await startToEnd()
             build = fresh
             restartsInARow = 0
             await start()
