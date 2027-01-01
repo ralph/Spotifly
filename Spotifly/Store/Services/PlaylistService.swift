@@ -177,6 +177,16 @@ final class PlaylistService {
         try await loadUserPlaylists()
     }
 
+    /// Loads the pages not loaded yet, for a menu that lists every playlist of the user's own; see
+    /// `TrackService.loadAllFavorites`.
+    func loadAllPlaylists() async {
+        while store.playlistsPagination.hasMore, !Task.isCancelled {
+            let before = store.playlistsPagination.nextOffset
+            try? await loadUserPlaylists()
+            guard store.playlistsPagination.nextOffset != before else { return }
+        }
+    }
+
     // MARK: - Playlist Details
 
     /// Makes sure the playlist's metadata *and* its track list are in the store.

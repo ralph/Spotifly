@@ -225,23 +225,12 @@ struct PlaylistSubmenuContent: View {
     let playlistService: PlaylistService
     let onAddToPlaylist: (String) -> Void
 
-    @State private var hasTriggeredLoad = false
-
     private var ownedPlaylists: [Playlist] {
         store.userPlaylists.filter { $0.ownerId == store.userId }
     }
 
     var body: some View {
-        // Nothing to list yet — whether a load is running or has not started — so show the
-        // placeholder and kick one off. Both cases used to be spelled out separately with
-        // byte-identical bodies.
-        if ownedPlaylists.isEmpty {
-            Text("loading.playlists")
-                .foregroundStyle(.secondary)
-                .onAppear {
-                    triggerLoadIfNeeded()
-                }
-        } else {
+        if !ownedPlaylists.isEmpty {
             Divider()
 
             ForEach(ownedPlaylists) { playlist in
@@ -250,16 +239,14 @@ struct PlaylistSubmenuContent: View {
                 }
             }
         }
-    }
 
-    private func triggerLoadIfNeeded() {
-        guard !hasTriggeredLoad else { return }
-        hasTriggeredLoad = true
-
-        Task {
-            if store.userPlaylists.isEmpty, !store.playlistsPagination.isLoading {
-                try? await playlistService.loadUserPlaylists()
-            }
+        // The library loads page by page as its list scrolls; the menu needs all of them.
+        if store.playlistsPagination.hasMore {
+            Text(store.playlistsPagination.failure == nil ? "loading.playlists" : "error.load_playlists")
+                .foregroundStyle(.secondary)
+                .onAppear {
+                    Task { await playlistService.loadAllPlaylists() }
+                }
         }
     }
 }
