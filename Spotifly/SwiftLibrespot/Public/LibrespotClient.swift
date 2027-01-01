@@ -150,6 +150,9 @@ public actor LibrespotClient {
         publish { $0.playback = nil }
         await session?.disconnect()
         session = nil
+        // A recovery that failed by the disconnect may have armed the next one.
+        reconnectTask?.cancel()
+        reconnectTask = nil
 
         flags.withLock {
             $0.hasSession = false
