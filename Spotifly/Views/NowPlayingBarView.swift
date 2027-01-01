@@ -9,6 +9,7 @@ import AppKit
 import SwiftUI
 
 struct NowPlayingBarView: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(AppStore.self) private var store
     @Environment(NavigationCoordinator.self) private var navigationCoordinator
     @Environment(TrackService.self) private var trackService
@@ -289,7 +290,8 @@ struct NowPlayingBarView: View {
         }
         .toggleStyle(.button)
         .disabled(!hasPlayback || !playbackViewModel.canShuffle)
-        .accessibilityLabel(shuffleName)
+        // The toggle says on or off itself.
+        .accessibilityLabel("detail.shuffle")
         // Greyed out, it says why; a radio cannot be shuffled.
         .help(playbackViewModel.canShuffle ? shuffleName : "shuffle.unavailable")
     }
@@ -303,6 +305,13 @@ struct NowPlayingBarView: View {
         } label: {
             Image(systemName: mode == .track ? "repeat.1" : "repeat")
                 .foregroundStyle(mode == .off ? Color.primary : Color.accentColor)
+                .overlay(alignment: .bottom) {
+                    if differentiateWithoutColor, mode != .off {
+                        Circle()
+                            .frame(width: 3, height: 3)
+                            .offset(y: 5)
+                    }
+                }
         }
         // Greyed out only where it would switch repeat on and cannot: a radio. Once on, as
         // repeat-one carried into a radio, its next step leads back to off, which is allowed.

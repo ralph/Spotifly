@@ -17,6 +17,7 @@ struct SectionHeader<Trailing: View>: View {
         HStack(spacing: 8) {
             title
                 .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             trailing
         }

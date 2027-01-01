@@ -172,6 +172,7 @@ private struct QueueHeader: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("queue.title")
                 .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
 
             if queue.length > 0 {
                 Text(verbatim: metadataLine(
@@ -228,11 +229,11 @@ private struct QueueHeader: View {
 private extension TrackProvider {
     /// The tag a queue row shows: Q queued by hand, C from the context, A autoplay; none for
     /// a track the player could not name.
-    var tag: String? {
+    var tag: TrackTableRow.Tag? {
         switch self {
-        case .queue: "Q"
-        case .context: "C"
-        case .autoplay: "A"
+        case .queue: .init(letter: "Q", name: "queue.tag.queued")
+        case .context: .init(letter: "C", name: "queue.tag.context")
+        case .autoplay: .init(letter: "A", name: "queue.tag.autoplay")
         case .unavailable: nil
         }
     }

@@ -53,6 +53,7 @@ struct TrackRow: View {
                 if isCurrentTrack {
                     Image(systemName: "waveform")
                         .foregroundStyle(.tint)
+                        .accessibilityLabel("inspector.title")
                 } else if let index {
                     Text(verbatim: "\(index + 1)")
                         .foregroundStyle(.secondary)
@@ -118,6 +119,7 @@ struct TrackRow: View {
                     itemUid: nil,
                     showNewPlaylistDialog: $showNewPlaylistDialog,
                     onPlaylistAdded: showSuccessFeedback,
+                    play: playFromMenu,
                 )
             } label: {
                 // A menu takes its accessibility name from its label, not from a modifier.
@@ -149,6 +151,7 @@ struct TrackRow: View {
                 itemUid: nil,
                 showNewPlaylistDialog: $showNewPlaylistDialog,
                 onPlaylistAdded: showSuccessFeedback,
+                play: playFromMenu,
             )
         }
         .onTapGesture(count: 2, perform: play)
@@ -165,6 +168,12 @@ struct TrackRow: View {
             trackId: track.id,
             onAdded: showSuccessFeedback,
         )
+    }
+
+    /// The menu's Play, where the row plays at all.
+    private var playFromMenu: (() -> Void)? {
+        guard onDoubleTap != nil else { return nil }
+        return { play() }
     }
 
     /// Plays the row's track. One Spotify will not play starts nothing: played, it would only

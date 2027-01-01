@@ -33,6 +33,10 @@ struct InlineLoadError: View {
             }
         }
         .padding()
+        // It takes the place of what was there, which VoiceOver does not say by itself.
+        .onChange(of: failure.message, initial: true) { _, message in
+            AccessibilityNotification.Announcement(message).post()
+        }
     }
 }
 

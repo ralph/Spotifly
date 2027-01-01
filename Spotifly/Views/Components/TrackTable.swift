@@ -20,8 +20,14 @@ struct TrackTableRow: Identifiable {
     var itemUid: String?
     /// Greyed: in the queue, a row already played or one the player could not name.
     var isDimmed = false
-    /// A short tag after the title: in the queue, where the row came from (Q, C, A).
-    var tag: String?
+    /// A short tag after the title: in the queue, where the row came from (Q, C, A), and that in
+    /// words, for its tooltip and VoiceOver.
+    struct Tag {
+        let letter: String
+        let name: LocalizedStringKey
+    }
+
+    var tag: Tag?
 
     var album: String {
         track.albumName ?? ""
@@ -154,7 +160,7 @@ struct TrackTable: View {
             .defaultVisibility(columns.contains(.number) ? .visible : .hidden)
 
             TableColumn("table.title", sortUsing: TrackOrder(.title)) { row in
-                TitleCell(row: row, currentRowId: currentRowId)
+                TitleCell(row: row, currentRowId: currentRowId) { playRow(row) }
                     .modifier(cellEnvironment)
             }
 
@@ -183,10 +189,8 @@ struct TrackTable: View {
             .width(56)
 
             TableColumn(Text(verbatim: "")) { row in
-                RowActions(row: row, currentSection: currentSection, selectionId: selectionId) {
-                    newPlaylistTrackId = row.track.id
-                }
-                .modifier(cellEnvironment)
+                RowActions(row: row, menu: menu(for: row))
+                    .modifier(cellEnvironment)
             }
             .width(56)
         } rows: {
@@ -206,10 +210,8 @@ struct TrackTable: View {
         }
         .contextMenu(forSelectionType: TrackTableRow.ID.self) { ids in
             if let row = row(for: ids) {
-                RowMenu(row: row, currentSection: currentSection, selectionId: selectionId) {
-                    newPlaylistTrackId = row.track.id
-                }
-                .modifier(cellEnvironment)
+                menu(for: row)
+                    .modifier(cellEnvironment)
             }
         } primaryAction: { ids in
             if let row = row(for: ids) {
@@ -258,6 +260,18 @@ struct TrackTable: View {
         ids.first.flatMap { id in rows.first { $0.id == id } }
     }
 
+    private func menu(for row: TrackTableRow) -> RowMenu {
+        RowMenu(
+            row: row,
+            currentSection: currentSection,
+            selectionId: selectionId,
+            play: { playRow(row) },
+            newPlaylist: { newPlaylistTrackId = row.track.id },
+            moveUp: isInListOrder && row.number > 1 ? reorder.map { move in { move(row.id, row.number - 2) } } : nil,
+            moveDown: isInListOrder && row.number < rows.count ? reorder.map { move in { move(row.id, row.number + 1) } } : nil,
+        )
+    }
+
     /// A track Spotify will not play starts nothing, and says why, as in every list.
     private func playRow(_ row: TrackTableRow) {
         if let message = row.track.unplayableMessage {
@@ -303,13 +317,15 @@ private struct NumberCell: View {
 
     @Environment(PlaybackViewModel.self) private var playbackViewModel
     @Environment(\.backgroundProminence) private var backgroundProminence
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if row.isPlaying(currentRowId: currentRowId, playingUri: playbackViewModel.currentTrackUri) {
                 Image(systemName: "waveform")
                     .foregroundStyle(backgroundProminence.playingStyle)
-                    .symbolEffect(.variableColor.iterative, isActive: playbackViewModel.isPlaying)
+                    .symbolEffect(.variableColor.iterative, isActive: playbackViewModel.isPlaying && !reduceMotion)
+                    .accessibilityLabel("inspector.title")
             } else {
                 Text(row.number, format: .number)
                     .foregroundStyle(.secondary)
@@ -325,6 +341,7 @@ private struct NumberCell: View {
 private struct TitleCell: View {
     let row: TrackTableRow
     let currentRowId: String?
+    let play: () -> Void
 
     @Environment(PlaybackViewModel.self) private var playbackViewModel
     @Environment(\.backgroundProminence) private var backgroundProminence
@@ -354,26 +371,28 @@ private struct TitleCell: View {
             .lineLimit(1)
 
             if let tag = row.tag {
-                Text(verbatim: tag)
+                Text(verbatim: tag.letter)
                     .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2)
                     .background(.quaternary, in: .rect(cornerRadius: 3))
+                    .named(tag.name)
             }
         }
         .padding(.vertical, 4)
         .opacity(track.isPlayable && !row.isDimmed ? 1 : 0.5)
         .help(ifAny: track.unplayableMessage)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: track.unplayableMessage ?? ""))
+        .accessibilityAction(named: Text("action.play"), play)
     }
 }
 
 /// The heart, red while the track is a favorite, and the track menu.
 private struct RowActions: View {
     let row: TrackTableRow
-    let currentSection: NavigationItem
-    let selectionId: String?
-    let newPlaylist: () -> Void
+    let menu: RowMenu
 
     @Environment(AppStore.self) private var store
     @Environment(TrackService.self) private var trackService
@@ -399,7 +418,7 @@ private struct RowActions: View {
             .named(.favoriteToggle(isFavorited: isFavorite))
 
             Menu {
-                RowMenu(row: row, currentSection: currentSection, selectionId: selectionId, newPlaylist: newPlaylist)
+                menu
             } label: {
                 Label("action.more", systemImage: "ellipsis")
                     .labelStyle(.iconOnly)
@@ -418,7 +437,11 @@ private struct RowMenu: View {
     let row: TrackTableRow
     let currentSection: NavigationItem
     let selectionId: String?
+    let play: () -> Void
     let newPlaylist: () -> Void
+    /// What dragging the row does, for the keyboard and VoiceOver; nil where it cannot move.
+    let moveUp: (() -> Void)?
+    let moveDown: (() -> Void)?
 
     var body: some View {
         TrackContextMenu(
@@ -431,6 +454,16 @@ private struct RowMenu: View {
                     newPlaylist()
                 }
             }),
+            play: play,
         )
+
+        if moveUp != nil || moveDown != nil {
+            Divider()
+
+            Button("track.menu.move_up", systemImage: "arrow.up") { moveUp?() }
+                .disabled(moveUp == nil)
+            Button("track.menu.move_down", systemImage: "arrow.down") { moveDown?() }
+                .disabled(moveDown == nil)
+        }
     }
 }

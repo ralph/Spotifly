@@ -45,7 +45,8 @@ struct SearchHomeView: View {
                                     Image(systemName: "xmark")
                                 }
                                 .buttonStyle(.borderless)
-                                .named("search.remove_recent")
+                                .help("search.remove_recent")
+                                .accessibilityLabel("search.remove_recent \(query)")
                             }
                         }
                     } header: {

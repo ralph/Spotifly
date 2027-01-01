@@ -123,6 +123,7 @@ struct SidebarView: View {
             } label: {
                 HStack(spacing: 8) {
                     ProfileAvatarView(userProfile: userProfile, size: 22)
+                        .accessibilityHidden(true)
                     Text(userProfile?.displayName ?? String(localized: "nav.profile"))
                         .lineLimit(1)
                 }
@@ -132,6 +133,7 @@ struct SidebarView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(selection == .profile ? .isSelected : [])
 
             SettingsLink {
                 Label("nav.settings", systemImage: "gearshape")

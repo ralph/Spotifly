@@ -205,6 +205,7 @@ struct SpeakerRow: View {
         }
         .labelsHidden()
         .controlSize(.small)
+        .accessibilityValue(Text(percent, format: .percent.precision(.fractionLength(0))))
         .padding(.leading, 40)
         .disabled(playbackViewModel.sliderRefused)
         .help(playbackViewModel.sliderRefused ? Text("volume.device_controls_itself \(device.name)") : Text("volume.title"))
