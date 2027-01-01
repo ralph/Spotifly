@@ -60,7 +60,7 @@ an agent such as Claude. See [Command line](#command-line).
 
 - Your whole library: playlists, albums, followed artists and liked songs
 - A start page with what you played recently and your top tracks and artists
-- The queue, with drag-and-drop reordering
+- The queue, to look through, jump in and add to
 - Search across songs, artists, albums and playlists
 - Media keys and the macOS Now Playing widget
 - English, German and French
