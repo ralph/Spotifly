@@ -261,6 +261,8 @@ struct TrackTable: View {
             selectionId: selectionId,
             play: { playRow(row) },
             newPlaylist: { newPlaylistTrackId = row.track.id },
+            moveUp: isInListOrder && row.number > 1 ? reorder.map { move in { move(row.id, row.number - 2) } } : nil,
+            moveDown: isInListOrder && row.number < rows.count ? reorder.map { move in { move(row.id, row.number + 1) } } : nil,
         )
     }
 
@@ -427,6 +429,9 @@ private struct RowMenu: View {
     let selectionId: String?
     let play: () -> Void
     let newPlaylist: () -> Void
+    /// What dragging the row does, for the keyboard and VoiceOver; nil where it cannot move.
+    let moveUp: (() -> Void)?
+    let moveDown: (() -> Void)?
 
     var body: some View {
         TrackContextMenu(
@@ -441,5 +446,14 @@ private struct RowMenu: View {
             }),
             play: play,
         )
+
+        if moveUp != nil || moveDown != nil {
+            Divider()
+
+            Button("track.menu.move_up", systemImage: "arrow.up") { moveUp?() }
+                .disabled(moveUp == nil)
+            Button("track.menu.move_down", systemImage: "arrow.down") { moveDown?() }
+                .disabled(moveDown == nil)
+        }
     }
 }
