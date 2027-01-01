@@ -7,7 +7,8 @@
 
 import AppKit
 
-/// Does the command-line tool's commands, for the account signed in, with a window or without.
+/// Does the commands of the command-line tool and of the actions in the Shortcuts app, for the
+/// account signed in, with a window or without.
 @MainActor
 final class CommandRunner {
     private let auth: AuthViewModel
@@ -21,7 +22,7 @@ final class CommandRunner {
 
     func run(_ command: ToolCommand) async -> ToolAnswer {
         do {
-            return try await answer(command)
+            return try await perform(command)
         } catch let failure as ToolAnswer.Failure {
             return ToolAnswer(failure)
         } catch {
@@ -29,7 +30,7 @@ final class CommandRunner {
         }
     }
 
-    private func answer(_ command: ToolCommand) async throws -> ToolAnswer {
+    func perform(_ command: ToolCommand) async throws -> ToolAnswer {
         var answer = ToolAnswer()
         try await prepare(for: command)
 

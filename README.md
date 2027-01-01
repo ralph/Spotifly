@@ -168,6 +168,13 @@ when it worked, 1 when it failed, 3 when Spotifly does not run, and 64 for a wro
 finds something for nearly every name, so compare the match with what you asked for. The command
 controls playback and the queue, and never changes your playlists or your library.
 
+## Shortcuts
+
+From version 2.3.0 on, the Shortcuts app has actions for Spotifly: play something by its name or its
+link, play, pause or skip, set the volume and shuffle, play on another device, and get the current
+song. Search for "Spotifly" in the list of actions. With them, Spotifly can be part of a morning
+routine, or play an album at the press of a key.
+
 ## Keyboard shortcuts
 
 Settings → Shortcuts lists them all.
