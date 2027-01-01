@@ -1,9 +1,15 @@
 # A new grant connects from the login it was meant to replace
 
-Status: **Open**, unmeasured
+Status: **Obsolete** 2027-01-01: there is no stored login any more
 Components: `Spotifly/SwiftLibrespot/Public/LibrespotClient.swift` (`credentialsForLogin`),
 `Spotifly/SpotifyPlayer.swift` (`authorizeStreaming`), `Spotifly/Views/SpeakersView.swift`
 Found: 2026-10-03, while doing `plans/done/sign-in-connects-outside-the-player-lifecycle.md`
+
+## Why it is obsolete
+
+The stored reusable login went with the built-in player. `LibrespotClient` connects with the
+keymaster token alone (`LibrespotSession.connect(signing:)`), which a new grant replaces, so there
+is nothing old left to connect from. Read from the code on 2027-01-01.
 
 ## Summary
 
