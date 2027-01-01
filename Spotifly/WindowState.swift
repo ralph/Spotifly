@@ -67,8 +67,7 @@ final class WindowState {
     }
 
     func exitMiniPlayerMode(window preferredWindow: NSWindow? = nil) {
-        guard isMiniPlayerMode else { return }
-        guard let window = resolvedWindow(preferred: preferredWindow ?? miniPlayerWindow) else { return }
+        guard isMiniPlayerMode, let window = resolvedWindow(preferred: preferredWindow ?? miniPlayerWindow) else { return }
 
         // Restore resizable style
         window.styleMask.insert(.resizable)

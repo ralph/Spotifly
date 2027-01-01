@@ -194,7 +194,7 @@ public actor LibrespotClient {
             return
         }
 
-        var failure: (any Error)?
+        var failure: any Error?
         do {
             try await session.connect(signing: credentials)
         } catch {

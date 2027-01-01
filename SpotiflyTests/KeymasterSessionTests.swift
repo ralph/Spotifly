@@ -175,7 +175,7 @@ struct KeymasterSessionTests {
         #expect(spy.spent == ["refresh-0"])
     }
 
-    @Test func `asking for a token before any grant is an error, not an empty string`() async throws {
+    @Test func `asking for a token before any grant is an error, not an empty string`() async {
         let session = KeymasterSession(store: RecordingStore(), refresher: { _ in
             Issue.record("a session with no grant must not try to refresh")
             throw KeymasterSessionError.noGrant
@@ -248,7 +248,7 @@ struct KeymasterSessionTests {
         #expect(await session.username == "userB")
     }
 
-    @Test func `a revoked grant is discarded rather than retried`() async throws {
+    @Test func `a revoked grant is discarded rather than retried`() async {
         // Left in place, a dead refresh token is spent again by every later request and
         // survives relaunch in the keychain — the app fails forever and looks authorized.
         let store = RecordingStore(initial: tokens(expiresAt: now.addingTimeInterval(buffer - 60)))
@@ -271,7 +271,7 @@ struct KeymasterSessionTests {
         #expect(announcements.count == 1)
     }
 
-    @Test func `a transient failure keeps the grant`() async throws {
+    @Test func `a transient failure keeps the grant`() async {
         // The other half of the rule, and the one that costs a sign-in to get wrong: a 500, a
         // dead network or a rate limit says nothing about whether the grant is still good.
         struct Transient: Error {}
