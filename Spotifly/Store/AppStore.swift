@@ -418,17 +418,37 @@ final class AppStore {
         }
     }
 
-    /// Remove track from favorites (optimistic update)
-    func removeTrackFromFavorites(_ trackId: String) {
+    /// Where a favorite stood in the list, and since when.
+    struct FavoritePlace {
+        let index: Int
+        let addedAt: Date?
+    }
+
+    /// Puts back a favorite whose removal failed, where it stood if the list showed it.
+    func restoreFavorite(_ trackId: String, at place: FavoritePlace?) {
+        if favoriteTrackIds.insert(trackId).inserted, favoritesPagination.isLoaded {
+            favoritesPagination.total += 1
+        }
+        guard let place, !savedTrackIds.contains(trackId) else { return }
+        savedTrackIds.insert(trackId, at: min(place.index, savedTrackIds.count))
+        favoriteAddedAt[trackId] = place.addedAt
+    }
+
+    /// Remove track from favorites (optimistic update). Returns where it stood, for
+    /// `restoreFavorite`.
+    @discardableResult
+    func removeTrackFromFavorites(_ trackId: String) -> FavoritePlace? {
+        let place = savedTrackIds.firstIndex(of: trackId).map { FavoritePlace(index: $0, addedAt: favoriteAddedAt[trackId]) }
         if favoriteTrackIds.remove(trackId) != nil, favoritesPagination.isLoaded {
             favoritesPagination.total -= 1
         }
         resolvedFavoriteTrackIds.insert(trackId)
-        if savedTrackIds.contains(trackId) {
+        if place != nil {
             favoritesPagination.rowRemoved()
         }
         savedTrackIds.removeAll { $0 == trackId }
         favoriteAddedAt[trackId] = nil
+        return place
     }
 
     /// Update favorite status for multiple tracks (from API check)
