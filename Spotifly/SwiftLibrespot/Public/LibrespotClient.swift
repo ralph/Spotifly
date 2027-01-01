@@ -201,6 +201,13 @@ public actor LibrespotClient {
             failure = error
         }
 
+        // A logout or a Reconnect replaced the session meanwhile. What is connected now would
+        // sign the account back in, or be a second connection nobody uses.
+        guard self.session === session else {
+            await session.disconnect()
+            return
+        }
+
         flags.withLock { $0.recovering = false }
         if isAsleep {
             await session.disconnect()
