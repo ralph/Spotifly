@@ -12,15 +12,27 @@ import Foundation
 nonisolated struct CommandRoute: Sendable {
     let from: String
     let to: String
-    /// Whether `to` is the active device. If not, it is Soloist, and nothing is loaded there.
+    /// Whether `to` is the active device, or about to be. If not, it is Soloist, and nothing is
+    /// loaded there.
     let isActive: Bool
 
-    /// Sends `command`, or what it stands for there.
+    /// Hands Soloist the last playback, which the bar mirrors, paused if it was. Without it a
+    /// command for that playback acted on whatever Soloist itself had played last.
+    private func takeOver(with api: SpclientAPI) async throws {
+        try await api.transferPlayback(from: from, to: to)
+    }
+
+    /// Sends `command`, or what it stands for there. With nobody active, a command for the
+    /// playback shown takes it over first, as in Spotify's web player.
     func send(_ command: ConnectCommand, with api: SpclientAPI = SpclientAPI()) async throws {
+        if !isActive {
+            switch command.endpoint {
+            case .resume: return try await api.transferPlayback(from: from, to: to, playing: true)
+            case .play, .pause: break
+            default: try await takeOver(with: api)
+            }
+        }
         switch command.endpoint {
-        case .resume where !isActive:
-            // Hands Soloist the last playback, which the bar mirrors, so it plays from there.
-            try await api.transferPlayback(from: from, to: to, playing: true)
         case .skipPrev:
             do {
                 try await api.sendCommand(command, from: from, to: to)
@@ -37,7 +49,11 @@ nonisolated struct CommandRoute: Sendable {
     /// Queues a track, or an album's or playlist's tracks in order: connect-state queues one
     /// track per command.
     func queue(_ uri: String, with api: SpclientAPI = SpclientAPI()) async throws {
-        for track in try await api.queueableTracks(for: uri, deviceId: from) {
+        let tracks = try await api.queueableTracks(for: uri, deviceId: from)
+        if !isActive {
+            try await takeOver(with: api)
+        }
+        for track in tracks {
             try await api.sendCommand(.addToQueue(trackUri: track), from: from, to: to)
         }
     }

@@ -1,8 +1,8 @@
 # Shuffle, Repeat and Add to Queue on a mirrored track with no device active
 
-Status: **Open**, from a review; unmeasured
-Components: `Spotifly/SwiftLibrespot/Public/LibrespotClient.swift` (`setShuffle`, `addToQueue`,
-`continuePlayback`), `Spotifly/ViewModels/PlaybackViewModel.swift`
+Status: **Done** 2027-01-01, verified live
+Components: `Spotifly/PartnerAPI/CommandRoute.swift`,
+`Spotifly/ViewModels/PlaybackViewModel.swift` (`Handover`)
 Found: 2026-10-03, in the review of `plans/done/seek-on-a-mirrored-track-fails.md`
 
 ## Summary
@@ -27,7 +27,26 @@ Read from the code, not yet seen live:
   the next push. Any takeover then replaces the local queue with the mirror's queued tracks
   (`continuePlayback`'s `replaceUserQueue(with:)`), so the track never plays.
 
-## Solution
+## Since Soloist plays for this Mac
+
+The code above went with the built-in player. With no device active, every command went to Soloist,
+and only Play handed it the last playback first. Measured on 2027-01-01, with a song of Nana
+Mouskouri's mirrored in the bar: Shuffle made Soloist active with *its own* last playback, a paused
+Oasis song, and Next went through that one's queue.
+
+## What was done
+
+- With nobody active, `CommandRoute.send` transfers the last playback to Soloist before any command
+  but a play, a pause and Play, which brings its own transfer. Paused stays paused, as in the web
+  player; Next plays there by itself.
+- The cluster names Soloist active only a moment later, so a second command right behind took the
+  playback over again, and lost a play just sent. `PlaybackViewModel.Handover` remembers where
+  playback was just sent, until the cluster's active device changes or for 3 s.
+
+Next on a single track, before Soloist has its autoplay tracks, stops at the track's start or is
+refused. Left as it is.
+
+## Solution as proposed then
 
 Measure the web player first, in the same state: whether Shuffle and Add to Queue take the track
 over, and whether they start it. Then take the mirror over before acting, as the transport
@@ -36,7 +55,11 @@ care: a plain append could bring back tracks left from an earlier session here.
 
 ## Verification
 
-- [ ] With no device active, Shuffle changes the button and the Queue section keeps its rows.
-- [ ] With no device active, Repeat changes the button, and playback keeps it once started.
-- [ ] With no device active, a track added to the queue plays after the current one, once
-      playback starts.
+Live on 2027-01-01 through the command, Soloist relaunched before each, so that nobody was active.
+The playback shown was Soloist's own last; one from another device was not repeated after the fix.
+
+- [x] Shuffle and Repeat change, and the track stays, paused.
+- [x] A seek moves to the new position, Previous to the start, both paused.
+- [x] Next plays the next track.
+- [x] A track added to the queue plays on the next Next.
+- [x] A play with a shuffle right behind it, and a resume with a seek: both take effect.
