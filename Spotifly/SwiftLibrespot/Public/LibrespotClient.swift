@@ -213,7 +213,6 @@ public actor LibrespotClient {
             await session.disconnect()
         } else if let failure {
             debugLog("LibrespotClient", "Recovery failed: \(failure)")
-            publishConnectionState(connected: false, error: failure.localizedDescription)
             failedRecoveries += 1
             startAutoRecoveryIfNeeded()
         } else {
@@ -305,8 +304,8 @@ public actor LibrespotClient {
         case .connected:
             failedRecoveries = 0
             publishConnectionState(connected: true)
-        case .failed:
-            publishConnectionState(connected: false)
+        case let .failed(message):
+            publishConnectionState(connected: false, error: message)
             startAutoRecoveryIfNeeded()
         case .disconnected:
             // A disconnect somebody asked for waits for them to reconnect. The
