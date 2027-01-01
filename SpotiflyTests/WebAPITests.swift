@@ -100,7 +100,7 @@ struct WebAPITests {
         results.append(Array(repeating: "0DiWol3AO6WpXZgp0goxAV", count: 10), to: .tracks, sent: 10, pageSize: 10)
         store.setSearchResults(results, for: "daft punk")
 
-        await service.loadMore(query: "daft punk", kind: .tracks)
+        try await service.loadMore(query: "daft punk", kind: .tracks)
 
         let query = try #require(recorded.values.first?.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems)
         #expect(query.contains(URLQueryItem(name: "type", value: "track")))

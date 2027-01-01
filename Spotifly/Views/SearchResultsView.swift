@@ -104,7 +104,13 @@ struct SearchResultsView: View {
 
                 if let scope, !searchResults.exhausted.contains(scope) {
                     Button("search.load_more") {
-                        Task { await searchService.loadMore(query: query, kind: scope) }
+                        Task {
+                            do {
+                                try await searchService.loadMore(query: query, kind: scope)
+                            } catch {
+                                playbackViewModel.errorMessage = error.localizedDescription
+                            }
+                        }
                     }
                     .disabled(searchService.loadingMore.contains(scope))
                     .frame(maxWidth: .infinity)

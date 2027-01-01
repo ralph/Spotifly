@@ -92,19 +92,15 @@ final class SearchService {
     // MARK: - More results
 
     /// Loads the next page of one kind of `query`'s results and appends it.
-    func loadMore(query: String, kind: SearchKind) async {
+    func loadMore(query: String, kind: SearchKind) async throws {
         guard !loadingMore.contains(kind),
               let results = store.searchResults(for: query), !results.exhausted.contains(kind)
         else { return }
         loadingMore.insert(kind)
         defer { loadingMore.remove(kind) }
 
-        do {
-            let page = try await fetch(kind, query: query, offset: results.nextOffset[kind] ?? 0)
-            store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: page.pageSize, for: query, onto: results.id)
-        } catch {
-            debugLog("SearchService", "More \(kind) for \(query) failed: \(error)")
-        }
+        let page = try await fetch(kind, query: query, offset: results.nextOffset[kind] ?? 0)
+        store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: page.pageSize, for: query, onto: results.id)
     }
 
     /// One page of one kind: searched, its entities upserted, and their ids returned with how
