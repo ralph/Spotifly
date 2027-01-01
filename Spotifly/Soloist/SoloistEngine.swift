@@ -181,7 +181,8 @@ final class SoloistEngine {
             try launch(executable, key: key)
             try await connectSocket()
         } catch is CancellationError {
-            // Stopped meanwhile, by a logout, a quit or a new key, whose status stands.
+            // Stopped meanwhile, by a logout, a quit or a new key, or ended on its own. The status
+            // either set stands.
             debugLog("Soloist", "Start given up")
         } catch {
             debugLog("Soloist", "Start failed: \(error)")
@@ -414,6 +415,8 @@ final class SoloistEngine {
             }
             try await Task.sleep(for: .milliseconds(100))
         }
+        // It ended, and `processEnded` has said so.
+        guard process != nil else { throw CancellationError() }
         guard let port, let url = URL(string: "ws://127.0.0.1:\(port)") else {
             throw SoloistInstaller.Failure.unpack
         }
