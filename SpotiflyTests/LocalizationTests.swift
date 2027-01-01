@@ -69,7 +69,13 @@ struct LocalizationTests {
     /// reach the code as a literal the compiler extracts for this to hold, which is why the
     /// formatting helpers take a `LocalizedStringResource`.
     @Test func `every English string is named by the code`() throws {
+        // The sentences of the Shortcuts actions, `Play ${link}`, are only in the App Intents metadata.
+        let actions = try String(
+            contentsOf: #require(Bundle.main.resourceURL).appending(path: "Metadata.appintents/extract.actionsdata"),
+            encoding: .utf8,
+        )
         let unused = try keys("en").subtracting(keysNamedByTheCode())
+            .filter { !($0.contains("${") && actions.contains("\"\($0)\"")) }
 
         #expect(unused.sorted() == [])
     }

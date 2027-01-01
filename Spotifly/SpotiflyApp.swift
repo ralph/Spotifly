@@ -5,6 +5,7 @@
 //  Created by Ralph von der Heyden on 30.12.25.
 //
 
+import AppIntents
 import AppKit
 import SwiftUI
 
@@ -94,6 +95,10 @@ struct SpotiflyApp: App {
         let auth = Self.hostsUnitTests ? nil : AuthViewModel()
         _auth = State(initialValue: auth)
         commandServer = auth.flatMap(Self.commandServer(auth:))
+        if let auth {
+            let runner = CommandRunner(auth: auth)
+            AppDependencyManager.shared.add(dependency: runner)
+        }
         commandServer?.start()
 
         // Set activation policy to regular to support media keys
