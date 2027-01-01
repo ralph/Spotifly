@@ -159,10 +159,7 @@ struct StartpageView: View {
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 2) {
                 ForEach(tracks.enumerated(), id: \.element.id) { index, track in
-                    TopTrackRow(rank: index + 1, track: track)
-                        .onTapGesture(count: 2) {
-                            play(track)
-                        }
+                    TopTrackRow(rank: index + 1, track: track) { play(track) }
                 }
             }
             .padding(.horizontal, 28)
@@ -230,6 +227,7 @@ struct StartpageView: View {
 private struct TopTrackRow: View {
     let rank: Int
     let track: Track
+    let play: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -262,6 +260,15 @@ private struct TopTrackRow: View {
         .contentShape(.rect)
         .opacity(track.isPlayable ? 1 : 0.5)
         .help(ifAny: track.unplayableMessage)
+        .onTapGesture(count: 2, perform: play)
+        .focusable(interactions: .activate)
+        .onKeyPress(.return) {
+            play()
+            return .handled
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, play)
     }
 
     /// Built once rather than on every redraw, as `TrackRow`'s is.
