@@ -1404,7 +1404,7 @@ final class PlaybackViewModel {
         volumeSubscription = volumeSubject
             .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
             .sink { [weak self] newVolume in
-                Task { try? await self?.sendVolume(percent: Int((newVolume * 100).rounded())) }
+                Task { await self?.sendDraggedVolume(newVolume) }
             }
     }
 
@@ -1420,6 +1420,17 @@ final class PlaybackViewModel {
         } catch {
             draggedVolume = nil
             throw error
+        }
+    }
+
+    private func sendDraggedVolume(_ volume: Double) async {
+        do {
+            try await sendVolume(percent: Int((volume * 100).rounded()))
+        } catch is PlaybackRefusal {
+            // The device went inactive or takes no volume, which greys the slider.
+        } catch {
+            draggedVolume = nil
+            errorMessage = error.localizedDescription
         }
     }
 
