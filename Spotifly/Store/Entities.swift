@@ -220,6 +220,10 @@ struct Playlist: Identifiable, Hashable, Encodable {
     /// re-fetched on every single visit.
     var tracksLoaded: Bool
 
+    /// The state of the playlist on Spotify the details were read from. Another one means a change,
+    /// perhaps of the rows. Nil where the source names none, as search does.
+    var revision: String?
+
     /// Known count from API (before tracks are loaded)
     private var _knownTrackCount: Int?
 
@@ -247,6 +251,7 @@ struct Playlist: Identifiable, Hashable, Encodable {
         totalDurationMs: Int? = nil,
         knownTrackCount: Int? = nil,
         tracksLoaded: Bool = false,
+        revision: String? = nil,
     ) {
         self.id = id
         self.name = name
@@ -259,6 +264,7 @@ struct Playlist: Identifiable, Hashable, Encodable {
         self.items = items
         self.totalDurationMs = totalDurationMs
         self.tracksLoaded = tracksLoaded
+        self.revision = revision
         _knownTrackCount = knownTrackCount
     }
 }

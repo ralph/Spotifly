@@ -89,6 +89,7 @@ extension Playlist {
             items: [],
             totalDurationMs: nil,
             knownTrackCount: details.length ?? 0,
+            revision: details.revision,
         )
     }
 }

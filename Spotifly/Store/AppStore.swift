@@ -258,8 +258,13 @@ final class AppStore {
             if !playlist.tracksLoaded, existing.tracksLoaded || !existing.items.isEmpty {
                 playlist.items = existing.items
                 playlist.totalDurationMs = existing.totalDurationMs
-                playlist.tracksLoaded = existing.tracksLoaded
+                // Changed on Spotify since, as from a phone: the rows stay, and the next visit
+                // reads them again.
+                let hasChanged = playlist.revision != nil && playlist.revision != existing.revision
+                playlist.tracksLoaded = existing.tracksLoaded && !hasChanged
             }
+            // The one the rows were read at stays with them.
+            playlist.revision = playlist.revision ?? existing.revision
         }
         playlists[playlist.id] = playlist
     }

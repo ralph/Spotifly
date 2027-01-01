@@ -18,9 +18,11 @@ private final class RecordingStore: KeymasterTokenStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: KeymasterTokens?
     private(set) var writes: [KeymasterTokens] = []
+    private let refusesWrites: Bool
 
-    init(initial: KeymasterTokens? = nil) {
+    init(initial: KeymasterTokens? = nil, refusesWrites: Bool = false) {
         stored = initial
+        self.refusesWrites = refusesWrites
     }
 
     func load() -> KeymasterTokens? {
@@ -28,6 +30,9 @@ private final class RecordingStore: KeymasterTokenStoring, @unchecked Sendable {
     }
 
     func save(_ tokens: KeymasterTokens) throws {
+        if refusesWrites {
+            throw CocoaError(.fileWriteUnknown)
+        }
         lock.withLock {
             stored = tokens
             writes.append(tokens)
@@ -105,6 +110,19 @@ struct KeymasterSessionTests {
 
         _ = try await session.accessToken(now: now)
         // The renewed token expires far in the future, so ask again from a later "now".
+        _ = try await session.accessToken(now: Date(timeIntervalSince1970: 10_000_000))
+
+        #expect(spy.spent == ["refresh-0", "refresh-1"])
+    }
+
+    /// The rotated token was dropped with the failed write, and the next refresh spent the dead
+    /// one, which signs the user out.
+    @Test func `a keychain that refuses the rotated token does not lose it`() async throws {
+        let store = RecordingStore(initial: tokens(expiresAt: now.addingTimeInterval(buffer - 60)), refusesWrites: true)
+        let spy = SpyRefresher()
+        let session = KeymasterSession(store: store, refresher: { try await spy.refresh($0) })
+
+        #expect(try await session.accessToken(now: now) == "access-1")
         _ = try await session.accessToken(now: Date(timeIntervalSince1970: 10_000_000))
 
         #expect(spy.spent == ["refresh-0", "refresh-1"])

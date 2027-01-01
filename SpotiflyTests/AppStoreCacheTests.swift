@@ -34,6 +34,43 @@ struct AppStoreCacheTests {
         #expect(store.albums["a"]?.releaseDate == "2024")
     }
 
+    /// The library's list names each playlist's revision. A song added on a phone showed only
+    /// after a relaunch.
+    @Test func `a playlist changed on Spotify is read again, one that is not keeps its rows`() {
+        func playlist(revision: String?, items: [PlaylistItem] = [], tracksLoaded: Bool = false) -> Playlist {
+            Playlist(
+                id: "p", name: "Mix", description: nil, images: ImageSet(variants: []), uri: "spotify:playlist:p",
+                isPublic: true, ownerId: "ralph", ownerName: "Ralph", items: items, knownTrackCount: 1,
+                tracksLoaded: tracksLoaded, revision: revision,
+            )
+        }
+        let store = AppStore()
+        store.upsertPlaylist(playlist(revision: "r1", items: [PlaylistItem(uid: "u1", trackId: "t1")], tracksLoaded: true))
+
+        store.upsertPlaylist(playlist(revision: "r1"))
+        store.upsertPlaylist(playlist(revision: nil))
+        #expect(store.playlists["p"]?.tracksLoaded == true)
+
+        store.upsertPlaylist(playlist(revision: "r2"))
+        #expect(store.playlists["p"]?.tracksLoaded == false)
+        #expect(store.playlists["p"]?.items.count == 1)
+    }
+
+    /// Spotify's list moves with each change, and the next page starts where it then is.
+    @Test func `a playlist removed or repeated leaves the pages whole`() {
+        let store = AppStore()
+        store.setUserPlaylistIds(["a", "b"])
+        store.playlistsPagination.advance(by: 2, total: 4)
+
+        store.appendUserPlaylistIds(["b", "c"])
+        #expect(store.userPlaylistIds == ["a", "b", "c"])
+
+        store.removePlaylistFromUserLibrary("a")
+        #expect(store.playlistsPagination.nextOffset == 1)
+        store.removePlaylistFromUserLibrary("never listed")
+        #expect(store.playlistsPagination.nextOffset == 1)
+    }
+
     @Test func `fetched metadata replaces a stub`() {
         let store = AppStore()
         store.upsertAlbum(stubAlbum(id: "a", name: "Stub Name"))
