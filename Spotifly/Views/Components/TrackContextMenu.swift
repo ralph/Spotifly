@@ -24,6 +24,8 @@ struct TrackContextMenu: View {
     @Binding var showNewPlaylistDialog: Bool
     var onPlaylistAdded: (() -> Void)?
     var onNavigate: (() -> Void)?
+    /// Plays the row the menu belongs to; nil where there is none, as in the player bar.
+    var play: (() -> Void)?
 
     /// Favorite status from the store
     private var isFavorited: Bool {
@@ -53,6 +55,10 @@ struct TrackContextMenu: View {
     }
 
     var body: some View {
+        if let play {
+            Button("action.play", systemImage: "play.fill", action: play)
+        }
+
         // Single unified action - "Play Next" adds to queue (plays before context tracks)
         Button {
             addToQueue()

@@ -154,7 +154,7 @@ struct TrackTable: View {
             .defaultVisibility(columns.contains(.number) ? .visible : .hidden)
 
             TableColumn("table.title", sortUsing: TrackOrder(.title)) { row in
-                TitleCell(row: row, currentRowId: currentRowId)
+                TitleCell(row: row, currentRowId: currentRowId) { playRow(row) }
                     .modifier(cellEnvironment)
             }
 
@@ -183,9 +183,7 @@ struct TrackTable: View {
             .width(56)
 
             TableColumn(Text(verbatim: "")) { row in
-                RowActions(row: row, currentSection: currentSection, selectionId: selectionId) {
-                    newPlaylistTrackId = row.track.id
-                }
+                RowActions(row: row, menu: menu(for: row))
                 .modifier(cellEnvironment)
             }
             .width(56)
@@ -206,10 +204,8 @@ struct TrackTable: View {
         }
         .contextMenu(forSelectionType: TrackTableRow.ID.self) { ids in
             if let row = row(for: ids) {
-                RowMenu(row: row, currentSection: currentSection, selectionId: selectionId) {
-                    newPlaylistTrackId = row.track.id
-                }
-                .modifier(cellEnvironment)
+                menu(for: row)
+                    .modifier(cellEnvironment)
             }
         } primaryAction: { ids in
             if let row = row(for: ids) {
@@ -256,6 +252,16 @@ struct TrackTable: View {
     /// The row a click or a menu names.
     private func row(for ids: Set<TrackTableRow.ID>) -> TrackTableRow? {
         ids.first.flatMap { id in rows.first { $0.id == id } }
+    }
+
+    private func menu(for row: TrackTableRow) -> RowMenu {
+        RowMenu(
+            row: row,
+            currentSection: currentSection,
+            selectionId: selectionId,
+            play: { playRow(row) },
+            newPlaylist: { newPlaylistTrackId = row.track.id },
+        )
     }
 
     /// A track Spotify will not play starts nothing, and says why, as in every list.
@@ -325,6 +331,7 @@ private struct NumberCell: View {
 private struct TitleCell: View {
     let row: TrackTableRow
     let currentRowId: String?
+    let play: () -> Void
 
     @Environment(PlaybackViewModel.self) private var playbackViewModel
     @Environment(\.backgroundProminence) private var backgroundProminence
@@ -365,15 +372,15 @@ private struct TitleCell: View {
         .padding(.vertical, 4)
         .opacity(track.isPlayable && !row.isDimmed ? 1 : 0.5)
         .help(ifAny: track.unplayableMessage)
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: Text("action.play"), play)
     }
 }
 
 /// The heart, red while the track is a favorite, and the track menu.
 private struct RowActions: View {
     let row: TrackTableRow
-    let currentSection: NavigationItem
-    let selectionId: String?
-    let newPlaylist: () -> Void
+    let menu: RowMenu
 
     @Environment(AppStore.self) private var store
     @Environment(TrackService.self) private var trackService
@@ -399,7 +406,7 @@ private struct RowActions: View {
             .named(.favoriteToggle(isFavorited: isFavorite))
 
             Menu {
-                RowMenu(row: row, currentSection: currentSection, selectionId: selectionId, newPlaylist: newPlaylist)
+                menu
             } label: {
                 Label("action.more", systemImage: "ellipsis")
                     .labelStyle(.iconOnly)
@@ -418,6 +425,7 @@ private struct RowMenu: View {
     let row: TrackTableRow
     let currentSection: NavigationItem
     let selectionId: String?
+    let play: () -> Void
     let newPlaylist: () -> Void
 
     var body: some View {
@@ -431,6 +439,7 @@ private struct RowMenu: View {
                     newPlaylist()
                 }
             }),
+            play: play,
         )
     }
 }
