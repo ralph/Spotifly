@@ -115,13 +115,19 @@ final class PlaylistService {
         Task {
             for start in stride(from: 0, to: wanted.count, by: Self.mosaicsAtOnce) {
                 let wave = wanted[start ..< min(start + Self.mosaicsAtOnce, wanted.count)]
-                let made = await concurrentValues(for: wave.map(\.id)) { id in
-                    try? await PlaylistMosaic.images(playlistId: id, api: api)
+                // No entry for one that failed, which is asked again when the playlist is next read.
+                let made = await concurrentValues(for: wave.map(\.id)) { id -> ImageSet?? in
+                    do {
+                        return try await .some(PlaylistMosaic.images(playlistId: id, api: api))
+                    } catch {
+                        return nil
+                    }
                 }
                 for (id, details) in wave {
                     mosaicsInFlight.remove(id)
-                    mosaics[id] = (details.revision, made[id])
-                    if let images = made[id] {
+                    guard let images = made[id] else { continue }
+                    mosaics[id] = (details.revision, images)
+                    if let images {
                         store.updatePlaylistDetails(id: id, images: images)
                     }
                 }
