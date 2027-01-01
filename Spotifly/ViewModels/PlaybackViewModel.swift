@@ -1388,6 +1388,9 @@ final class PlaybackViewModel {
     func toggleCurrentTrackFavorite() async {
         guard let trackId = currentTrackId, let trackService else { return }
 
+        // Unknown until the heart of a track was first asked for, and read as not saved: ⌘L then
+        // saved a favorite a second time instead of removing it.
+        await trackService.ensureFavoriteStatuses(trackIds: [trackId])
         do {
             try await trackService.toggleFavorite(trackId: trackId)
         } catch {
