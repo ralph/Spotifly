@@ -317,13 +317,14 @@ private struct NumberCell: View {
 
     @Environment(PlaybackViewModel.self) private var playbackViewModel
     @Environment(\.backgroundProminence) private var backgroundProminence
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if row.isPlaying(currentRowId: currentRowId, playingUri: playbackViewModel.currentTrackUri) {
                 Image(systemName: "waveform")
                     .foregroundStyle(backgroundProminence.playingStyle)
-                    .symbolEffect(.variableColor.iterative, isActive: playbackViewModel.isPlaying)
+                    .symbolEffect(.variableColor.iterative, isActive: playbackViewModel.isPlaying && !reduceMotion)
                     .accessibilityLabel("inspector.title")
             } else {
                 Text(row.number, format: .number)
