@@ -65,6 +65,20 @@ struct CommandRouteTests {
         #expect(sent.values == ["/connect-state/v1/connect/transfer/from/me/to/soloist", endpoint])
     }
 
+    /// Spotify still has a song as playing in which Spotifly was quit.
+    @Test(arguments: [(nil, nil), (true, "resume"), (false, "pause")] as [(Bool?, String?)])
+    func `a transfer says whether to play`(playing: Bool?, restored: String?) async throws {
+        let bodies = Recorder<String>()
+        let api = spclientAPI { request in
+            if request.httpMethod == "POST" {
+                bodies.record(request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? "")
+            }
+            return (Data(), httpResponse(200))
+        }
+        try await api.transferPlayback(from: "me", to: "soloist", playing: playing)
+        #expect(bodies.values == [restored.map { #"{"transfer_options":{"restore_paused":"\#($0)"}}"# } ?? ""])
+    }
+
     @Test func `with nobody active, a play brings its own playback`() async throws {
         let sent = Recorder<String>()
         try await Self.idle.send(.play(uri: "spotify:album:x"), with: spclient(recording: sent))

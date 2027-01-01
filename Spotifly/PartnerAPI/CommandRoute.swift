@@ -16,10 +16,11 @@ nonisolated struct CommandRoute: Sendable {
     /// loaded there.
     let isActive: Bool
 
-    /// Hands Soloist the last playback, which the bar mirrors, paused if it was. Without it a
-    /// command for that playback acted on whatever Soloist itself had played last.
+    /// Hands Soloist the last playback, which the bar mirrors. Without it a command for that
+    /// playback acted on whatever Soloist itself had played last. Paused, as the bar shows it:
+    /// Spotify still has it as playing when Spotifly was quit in the middle of a song.
     private func takeOver(with api: SpclientAPI) async throws {
-        try await api.transferPlayback(from: from, to: to)
+        try await api.transferPlayback(from: from, to: to, playing: false)
     }
 
     /// Sends `command`, or what it stands for there. With nobody active, a command for the
