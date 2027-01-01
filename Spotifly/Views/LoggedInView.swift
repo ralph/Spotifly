@@ -98,6 +98,20 @@ struct LoggedInView: View {
                 }
             }
         }
+        // Raised only when a play request had nowhere to go: Soloist, which plays for this Mac,
+        // is not set up, and no other device is active. With a device active, playback goes
+        // there and nothing is asked. Out here, so the mini player shows it too.
+        .alert(
+            "soloist.set_up_title",
+            isPresented: Bindable(playbackViewModel).needsSoloist,
+        ) {
+            Button("soloist.open_settings") {
+                openSettings()
+            }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("soloist.set_up_message")
+        }
         .background(windowState.isMiniPlayerMode ? Color(NSColor.windowBackgroundColor) : Color.clear)
         .background(MouseNavigationButtons(coordinator: navigationCoordinator))
         // Inside the environment below, so the modifier reads the services from it.
@@ -155,20 +169,6 @@ struct LoggedInView: View {
         .contentMargins(.bottom, NowPlayingBarView.contentClearance)
         .overlay(alignment: .bottom) {
             NowPlayingBarView()
-        }
-        // Raised only when a play request had nowhere to go: Soloist, which plays for this Mac,
-        // is not set up, and no other device is active. With a device active, playback goes
-        // there and nothing is asked.
-        .alert(
-            "soloist.set_up_title",
-            isPresented: Bindable(playbackViewModel).needsSoloist,
-        ) {
-            Button("soloist.open_settings") {
-                openSettings()
-            }
-            Button("common.cancel", role: .cancel) {}
-        } message: {
-            Text("soloist.set_up_message")
         }
     }
 
