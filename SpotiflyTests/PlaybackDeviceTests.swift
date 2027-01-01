@@ -72,6 +72,9 @@ struct PlaybackDeviceTests {
         try await report(40)
         model.setVolumeFromSlider(0.5)
         #expect(model.sliderVolume == 0.5)
+        // Of a step before, on its way while the drag went on.
+        try await report(45)
+        #expect(model.sliderVolume == 0.5)
         try await report(50)
         try await report(40)
         #expect(model.sliderVolume == 0.4)

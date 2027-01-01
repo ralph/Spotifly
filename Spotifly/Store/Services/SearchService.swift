@@ -30,6 +30,9 @@ final class SearchService {
     /// The kinds whose further page is loading, so a second press does not ask again.
     private(set) var loadingMore: Set<SearchKind> = []
 
+    /// Counts the searches, so that one a newer search overtook does not open its page.
+    private var searchGeneration = 0
+
     init(
         store: AppStore,
         partner: PartnerAPI = PartnerAPI(),
@@ -46,19 +49,21 @@ final class SearchService {
     // MARK: - Search
 
     /// The search page's search: its results go to the page, and `query` to the recent searches.
-    func search(query: String) async {
-        guard !query.isEmpty, !store.searchIsLoading else { return }
-
-        store.searchIsLoading = true
+    /// Returns whether its page is the one to open: not if a newer search started meanwhile.
+    @discardableResult
+    func search(query: String) async -> Bool {
+        guard !query.isEmpty else { return false }
+        searchGeneration += 1
+        let generation = searchGeneration
 
         do {
             try await store.setSearchResults(results(for: query), for: query)
             remember(query)
         } catch {
+            guard generation == searchGeneration else { return false }
             store.setSearchFailure(error, for: query)
         }
-
-        store.searchIsLoading = false
+        return generation == searchGeneration
     }
 
     /// The first page of `query`'s results, of one kind or of all, with their entities in the
@@ -87,19 +92,15 @@ final class SearchService {
     // MARK: - More results
 
     /// Loads the next page of one kind of `query`'s results and appends it.
-    func loadMore(query: String, kind: SearchKind) async {
+    func loadMore(query: String, kind: SearchKind) async throws {
         guard !loadingMore.contains(kind),
               let results = store.searchResults(for: query), !results.exhausted.contains(kind)
         else { return }
         loadingMore.insert(kind)
         defer { loadingMore.remove(kind) }
 
-        do {
-            let page = try await fetch(kind, query: query, offset: results.nextOffset[kind] ?? 0)
-            store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: page.pageSize, for: query, onto: results.id)
-        } catch {
-            debugLog("SearchService", "More \(kind) for \(query) failed: \(error)")
-        }
+        let page = try await fetch(kind, query: query, offset: results.nextOffset[kind] ?? 0)
+        store.appendSearchResults(page.ids, to: kind, sent: page.sent, pageSize: page.pageSize, for: query, onto: results.id)
     }
 
     /// One page of one kind: searched, its entities upserted, and their ids returned with how

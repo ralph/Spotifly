@@ -168,10 +168,10 @@ struct LibraryListView<Entity: LibraryEntity>: View {
                                 row(for: item)
                             }
 
-                            if shown.isEmpty {
-                                ContentUnavailableView.search(text: filter)
-                            } else if filter.isEmpty {
+                            if filter.isEmpty {
                                 LoadMoreRow(pagination: pagination, loadMore: loadMoreItems)
+                            } else if shown.isEmpty {
+                                ContentUnavailableView.search(text: filter)
                             }
                         }
                         .padding(.horizontal, 8)

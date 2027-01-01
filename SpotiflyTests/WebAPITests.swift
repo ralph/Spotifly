@@ -100,7 +100,7 @@ struct WebAPITests {
         results.append(Array(repeating: "0DiWol3AO6WpXZgp0goxAV", count: 10), to: .tracks, sent: 10, pageSize: 10)
         store.setSearchResults(results, for: "daft punk")
 
-        await service.loadMore(query: "daft punk", kind: .tracks)
+        try await service.loadMore(query: "daft punk", kind: .tracks)
 
         let query = try #require(recorded.values.first?.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems)
         #expect(query.contains(URLQueryItem(name: "type", value: "track")))
@@ -127,14 +127,35 @@ struct WebAPITests {
         #expect(store.searchFailure(for: "daft punk")?.message == WebAPIError.needsOwnApp.localizedDescription)
     }
 
+    /// A search submitted while another runs was dropped, and the page then opened for the older.
+    @Test func `a newer search runs beside an older one, whose page does not open`() async throws {
+        let store = AppStore()
+        let gate = MainActorGate()
+        let asked = Recorder<URLRequest>()
+        let client = WebAPIClient(token: { "wt" }, transport: { request in
+            asked.record(request)
+            if asked.values.count == 1 {
+                await gate.wait()
+            }
+            return (Data(searchJSON.utf8), httpResponse(200, url: request.url!))
+        })
+        let service = try SearchService(store: store, webAPI: { client }, defaults: #require(UserDefaults(suiteName: UUID().uuidString)))
+
+        let older = Task { await service.search(query: "daft") }
+        try await waitUntil { asked.values.count == 1 }
+        let newerOpens = await service.search(query: "daft punk")
+        gate.open()
+
+        #expect(newerOpens)
+        #expect(await older.value == false)
+        #expect(store.searchResults(for: "daft punk") != nil)
+    }
+
     /// The command-line tool searches beside the page.
     @Test func `the tool's search leaves the page and the recent searches alone`() async throws {
         let store = AppStore()
         let client = webAPIClient { _ in (200, searchJSON) }
         let service = try SearchService(store: store, webAPI: { client }, defaults: #require(UserDefaults(suiteName: UUID().uuidString)))
-        // The page searches at the same time.
-        store.searchIsLoading = true
-
         let matches = try await ToolAnswer.Match.all(in: service.results(for: "daft punk"), of: store, perKind: 5)
 
         #expect(matches == [
@@ -143,7 +164,6 @@ struct WebAPITests {
             .init(type: "album", uri: "spotify:album:4m2880jivSbbyEGAKfITCa", name: "Random Access Memories", artist: "Daft Punk", year: "2013"),
             .init(type: "playlist", uri: "spotify:playlist:5FPvD2X2jBM782H8zGgjT3", name: "Daft Punk Essentials", owner: "Daft Punk"),
         ])
-        #expect(store.searchIsLoading)
         #expect(store.searchResultsByQuery.isEmpty)
         #expect(service.recentSearches.isEmpty)
     }

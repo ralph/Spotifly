@@ -139,9 +139,8 @@ nonisolated struct SpotifyCredentials: Sendable {
     /// could not be made. Those leave the network up, so `NetworkMonitor` never sees a return,
     /// and the page or list showed its error until Try again was pressed.
     ///
-    /// Not asked again: a write, which may have happened (`PathfinderOperation`'s
-    /// `retriesPassingFailures`, spclient's `send`); anything that answers the same each time,
-    /// such as a 404; a request made with no network at all, which the network's return asks
+    /// Not asked again: a write, which may have happened (spclient's `send`); anything that
+    /// answers the same each time, such as a 404; a request made with no network at all, which the network's return asks
     /// again; a timeout, which has already waited a minute; and a 429, since a rate limit is the
     /// whole client's, and asking again at once only adds to it.
     func retryingPassingFailures(

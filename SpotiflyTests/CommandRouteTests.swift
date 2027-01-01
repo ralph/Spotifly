@@ -57,6 +57,34 @@ struct CommandRouteTests {
         try expectMatch(sent.values.last, #"{"transfer_options":{"restore_paused":"resume"}}"#)
     }
 
+    /// Sent alone, they acted on what Soloist itself had played last, not on the playback shown.
+    @Test(arguments: [(ConnectCommand.shuffle(true), "set_shuffling_context"), (.next, "skip_next"), (.seek(toMs: 5), "seek_to")])
+    func `with nobody active, a command takes the last playback over first`(command: ConnectCommand, endpoint: String) async throws {
+        let sent = Recorder<String>()
+        try await Self.idle.send(command, with: spclient(recording: sent))
+        #expect(sent.values == ["/connect-state/v1/connect/transfer/from/me/to/soloist", endpoint])
+    }
+
+    /// Spotify still has a song as playing in which Spotifly was quit.
+    @Test(arguments: [(nil, nil), (true, "resume"), (false, "pause")] as [(Bool?, String?)])
+    func `a transfer says whether to play`(playing: Bool?, restored: String?) async throws {
+        let bodies = Recorder<String>()
+        let api = spclientAPI { request in
+            if request.httpMethod == "POST" {
+                bodies.record(request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? "")
+            }
+            return (Data(), httpResponse(200))
+        }
+        try await api.transferPlayback(from: "me", to: "soloist", playing: playing)
+        #expect(bodies.values == [restored.map { #"{"transfer_options":{"restore_paused":"\#($0)"}}"# } ?? ""])
+    }
+
+    @Test func `with nobody active, a play brings its own playback`() async throws {
+        let sent = Recorder<String>()
+        try await Self.idle.send(.play(uri: "spotify:album:x"), with: spclient(recording: sent))
+        #expect(sent.values == ["play"])
+    }
+
     @Test func `previous on the first track goes to its start`() async throws {
         let sent = Recorder<String>()
         let api = spclient(refusing: ["skip_prev": "skip_to_prev_restricted no_prev_track"], recording: sent)
@@ -86,5 +114,8 @@ struct CommandRouteTests {
         }
         try await Self.active.queue("spotify:album:x", with: api)
         #expect(queued.values == ["spotify:track:a", "spotify:track:b"])
+        queued.record("-")
+        try await Self.idle.queue("spotify:album:x", with: api)
+        #expect(queued.values.suffix(3) == ["-", "spotify:track:a", "spotify:track:b"])
     }
 }

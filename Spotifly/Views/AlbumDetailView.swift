@@ -127,6 +127,7 @@ struct AlbumDetailView: View {
 
             LibraryToggleButton(isOn: isSaved) {
                 Task {
+                    failure = nil
                     do {
                         try await albumService.saveAlbumToLibrary(albumId: albumId)
                     } catch {

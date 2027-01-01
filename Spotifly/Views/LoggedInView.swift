@@ -98,6 +98,20 @@ struct LoggedInView: View {
                 }
             }
         }
+        // Raised only when a play request had nowhere to go: Soloist, which plays for this Mac,
+        // is not set up, and no other device is active. With a device active, playback goes
+        // there and nothing is asked. Out here, so the mini player shows it too.
+        .alert(
+            "soloist.set_up_title",
+            isPresented: Bindable(playbackViewModel).needsSoloist,
+        ) {
+            Button("soloist.open_settings") {
+                openSettings()
+            }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("soloist.set_up_message")
+        }
         .background(windowState.isMiniPlayerMode ? Color(NSColor.windowBackgroundColor) : Color.clear)
         .background(MouseNavigationButtons(coordinator: navigationCoordinator))
         // Inside the environment below, so the modifier reads the services from it.
@@ -156,20 +170,6 @@ struct LoggedInView: View {
         .overlay(alignment: .bottom) {
             NowPlayingBarView()
         }
-        // Raised only when a play request had nowhere to go: Soloist, which plays for this Mac,
-        // is not set up, and no other device is active. With a device active, playback goes
-        // there and nothing is asked.
-        .alert(
-            "soloist.set_up_title",
-            isPresented: Bindable(playbackViewModel).needsSoloist,
-        ) {
-            Button("soloist.open_settings") {
-                openSettings()
-            }
-            Button("common.cancel", role: .cancel) {}
-        } message: {
-            Text("soloist.set_up_message")
-        }
     }
 
     /// The main content router with its content toolbar attached directly. Search is
@@ -209,12 +209,12 @@ struct LoggedInView: View {
         let query = searchText
         Task {
             debugLog("Search", "Starting search for: \(query)")
-            await session.searchService.search(query: query)
+            let isNewest = await session.searchService.search(query: query)
             debugLog("Search", "After search - results: \(session.store.searchResults(for: query) != nil), error: \(session.store.failedSearch?.failure.message ?? "nil")")
-            // The page opens for a failure too, to say so. The field can be cleared while the
-            // request is in flight, which already left the results view; do not navigate back
-            // into it behind the user.
-            if !searchText.isEmpty {
+            // The page opens for a failure too, to say so. The field can change while the request
+            // is in flight: cleared, it already left the results view, and with new text in it,
+            // opening this page would put the old query back over it.
+            if isNewest, searchText == query {
                 navigationCoordinator.navigateToSearchResults(query: query)
             }
         }

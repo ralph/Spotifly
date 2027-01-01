@@ -56,7 +56,7 @@ final class AuthViewModel {
         Task { await PlaybackViewModel.shared.initializeIfNeeded() }
         // This Mac's player, if the user has set Soloist up: it plays for the signed-in account,
         // so it starts with its session, and `logout()` makes it forget the account.
-        Task { await SoloistEngine.shared.start() }
+        Task { await SoloistEngine.shared.startForSignIn() }
     }
 
     /// Why the last grant did not take: on the login screen while signed out, and as an alert

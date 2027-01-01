@@ -26,7 +26,7 @@ public actor DealerConnection {
     /// The device's own id — the connect-state resource this session owns.
     private let deviceId: String
     private var webSocketTask: URLSessionWebSocketTask?
-    private var isConnected = false
+    private(set) var isConnected = false
     private var connectionId: String?
 
     /// Called when the socket dies on its own, so the session can fail and be

@@ -68,7 +68,6 @@ final class AppStore {
     /// Oldest to newest, used to enforce the bounded query cache.
     private(set) var searchResultQueries: [String] = []
     private(set) var searchCacheEvictionRevision: UInt64 = 0
-    var searchIsLoading = false
     /// The last submitted search that failed, which its results page shows in their place,
     /// with Try again. Replaced by the next answer, and gone when the field is emptied.
     private(set) var failedSearch: FailedSearch?
@@ -259,8 +258,13 @@ final class AppStore {
             if !playlist.tracksLoaded, existing.tracksLoaded || !existing.items.isEmpty {
                 playlist.items = existing.items
                 playlist.totalDurationMs = existing.totalDurationMs
-                playlist.tracksLoaded = existing.tracksLoaded
+                // Changed on Spotify since, as from a phone: the rows stay, and the next visit
+                // reads them again.
+                let hasChanged = playlist.revision != nil && playlist.revision != existing.revision
+                playlist.tracksLoaded = existing.tracksLoaded && !hasChanged
             }
+            // The one the rows were read at stays with them.
+            playlist.revision = playlist.revision ?? existing.revision
         }
         playlists[playlist.id] = playlist
     }
@@ -351,8 +355,10 @@ final class AppStore {
     }
 
     /// Append playlist IDs (for pagination)
+    /// Skips a playlist already listed: one created or followed goes to the top of Spotify's list,
+    /// which moves the last row shown onto the next page.
     func appendUserPlaylistIds(_ ids: [String]) {
-        userPlaylistIds.append(contentsOf: ids)
+        userPlaylistIds.append(contentsOf: ids.filter { !userPlaylistIds.contains($0) })
     }
 
     /// Set user's album IDs (replaces existing)
@@ -416,14 +422,37 @@ final class AppStore {
         }
     }
 
-    /// Remove track from favorites (optimistic update)
-    func removeTrackFromFavorites(_ trackId: String) {
+    /// Where a favorite stood in the list, and since when.
+    struct FavoritePlace {
+        let index: Int
+        let addedAt: Date?
+    }
+
+    /// Puts back a favorite whose removal failed, where it stood if the list showed it.
+    func restoreFavorite(_ trackId: String, at place: FavoritePlace?) {
+        if favoriteTrackIds.insert(trackId).inserted, favoritesPagination.isLoaded {
+            favoritesPagination.total += 1
+        }
+        guard let place, !savedTrackIds.contains(trackId) else { return }
+        savedTrackIds.insert(trackId, at: min(place.index, savedTrackIds.count))
+        favoriteAddedAt[trackId] = place.addedAt
+    }
+
+    /// Remove track from favorites (optimistic update). Returns where it stood, for
+    /// `restoreFavorite`.
+    @discardableResult
+    func removeTrackFromFavorites(_ trackId: String) -> FavoritePlace? {
+        let place = savedTrackIds.firstIndex(of: trackId).map { FavoritePlace(index: $0, addedAt: favoriteAddedAt[trackId]) }
         if favoriteTrackIds.remove(trackId) != nil, favoritesPagination.isLoaded {
             favoritesPagination.total -= 1
         }
         resolvedFavoriteTrackIds.insert(trackId)
+        if place != nil {
+            favoritesPagination.rowRemoved()
+        }
         savedTrackIds.removeAll { $0 == trackId }
         favoriteAddedAt[trackId] = nil
+        return place
     }
 
     /// Update favorite status for multiple tracks (from API check)
@@ -517,6 +546,9 @@ final class AppStore {
 
     /// Remove playlist from user's library
     func removePlaylistFromUserLibrary(_ playlistId: String) {
+        if userPlaylistIds.contains(playlistId) {
+            playlistsPagination.rowRemoved()
+        }
         userPlaylistIds.removeAll { $0 == playlistId }
         playlists.removeValue(forKey: playlistId)
         deletedEntitySelections.insert(.playlist(id: playlistId))

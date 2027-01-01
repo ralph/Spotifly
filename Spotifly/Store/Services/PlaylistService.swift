@@ -115,13 +115,19 @@ final class PlaylistService {
         Task {
             for start in stride(from: 0, to: wanted.count, by: Self.mosaicsAtOnce) {
                 let wave = wanted[start ..< min(start + Self.mosaicsAtOnce, wanted.count)]
-                let made = await concurrentValues(for: wave.map(\.id)) { id in
-                    try? await PlaylistMosaic.images(playlistId: id, api: api)
+                // No entry for one that failed, which is asked again when the playlist is next read.
+                let made = await concurrentValues(for: wave.map(\.id)) { id -> ImageSet?? in
+                    do {
+                        return try await .some(PlaylistMosaic.images(playlistId: id, api: api))
+                    } catch {
+                        return nil
+                    }
                 }
                 for (id, details) in wave {
                     mosaicsInFlight.remove(id)
-                    mosaics[id] = (details.revision, made[id])
-                    if let images = made[id] {
+                    guard let images = made[id] else { continue }
+                    mosaics[id] = (details.revision, images)
+                    if let images {
                         store.updatePlaylistDetails(id: id, images: images)
                     }
                 }
@@ -169,6 +175,16 @@ final class PlaylistService {
             return
         }
         try await loadUserPlaylists()
+    }
+
+    /// Loads the pages not loaded yet, for a menu that lists every playlist of the user's own; see
+    /// `TrackService.loadAllFavorites`.
+    func loadAllPlaylists() async {
+        while store.playlistsPagination.hasMore, !Task.isCancelled {
+            let before = store.playlistsPagination.nextOffset
+            try? await loadUserPlaylists()
+            guard store.playlistsPagination.nextOffset != before else { return }
+        }
     }
 
     // MARK: - Playlist Details
@@ -345,6 +361,8 @@ final class PlaylistService {
             if details.hasCover {
                 store.updatePlaylistDetails(id: playlistId, images: ImageSet(rootlistPictures: details.attributes?.pictureSize))
             } else {
+                // None, until there is a mosaic: a playlist without songs gets none.
+                store.updatePlaylistDetails(id: playlistId, images: ImageSet(variants: []))
                 makeMosaics(for: [(playlistId, details)])
             }
         } catch {
@@ -400,8 +418,10 @@ final class PlaylistService {
             store.addTrackToPlaylist(trackId, playlistId: playlistId)
         }
 
-        // A failed reload marks the contents stale on its own — see `reloadPlaylistTracks`.
-        try await reloadPlaylistTracks(playlistId: playlistId)
+        // The tracks are in the playlist either way, so a reload that fails, or that the next add
+        // supersedes, is no failure to add: reported as one, it had people add a song twice. A
+        // failed reload marks the contents stale on its own (`reloadPlaylistTracks`).
+        try? await reloadPlaylistTracks(playlistId: playlistId)
     }
 
     /// Remove **occurrences** from a playlist, named by uid.
@@ -452,6 +472,6 @@ nonisolated enum PlaylistCoverError: Error, LocalizedError {
     case notAnImage
 
     var errorDescription: String? {
-        "The file is not an image Spotifly can read"
+        String(localized: "error.cover_not_an_image")
     }
 }

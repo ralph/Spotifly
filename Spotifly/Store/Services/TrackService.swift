@@ -160,8 +160,9 @@ final class TrackService {
         let wasOriginallyFavorite = store.isFavorite(trackId)
 
         // Optimistic update - immediately update UI
+        var place: AppStore.FavoritePlace?
         if wasOriginallyFavorite {
-            store.removeTrackFromFavorites(trackId)
+            place = store.removeTrackFromFavorites(trackId)
         } else {
             store.addTrackToFavorites(trackId)
         }
@@ -178,7 +179,7 @@ final class TrackService {
         } catch {
             // Rollback on failure
             if wasOriginallyFavorite {
-                store.addTrackToFavorites(trackId)
+                store.restoreFavorite(trackId, at: place)
             } else {
                 store.removeTrackFromFavorites(trackId)
             }

@@ -142,7 +142,8 @@ struct StartpageView: View {
     @ViewBuilder
     private var topTracks: some View {
         let tracks = topTrackList
-        if topContentFailed {
+        // A refresh that loaded them leaves the earlier failure behind.
+        if topContentFailed, store.topContent[range] == nil {
             HStack {
                 Text("home.top_content_failed")
                     .foregroundStyle(.secondary)

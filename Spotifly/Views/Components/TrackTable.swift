@@ -122,7 +122,8 @@ struct TrackTable: View {
     @Environment(NavigationCoordinator.self) private var navigationCoordinator
 
     @State private var sortOrder: [TrackOrder] = []
-    @State private var selection: Set<TrackTableRow.ID> = []
+    /// One row: the menu, its actions and Return act on one.
+    @State private var selection: TrackTableRow.ID?
     /// The track the menu's "New Playlist…" was chosen for. Held here: a menu's content cannot
     /// present anything of its own.
     @State private var newPlaylistTrackId: String?
@@ -252,7 +253,7 @@ struct TrackTable: View {
         return sortOrder.count == 1 && first == TrackOrder(.number)
     }
 
-    /// The row a click or a menu names: the first of the selection.
+    /// The row a click or a menu names.
     private func row(for ids: Set<TrackTableRow.ID>) -> TrackTableRow? {
         ids.first.flatMap { id in rows.first { $0.id == id } }
     }

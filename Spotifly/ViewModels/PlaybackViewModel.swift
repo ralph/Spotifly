@@ -125,17 +125,14 @@ final class PlaybackViewModel {
     ///
     /// Read from the player model, not kept: a copy kept up by the window's `onChange`s went
     /// stale in the mini player, which has none, and showed one device's volume while moving
-    /// the other's. A drag shows its own value until the device reports a new volume.
+    /// the other's. A drag shows its own value until the device reports that, or 2 s later.
     var sliderVolume: Double {
         guard let deviceId = player.activeDeviceId else { return 0 }
-        let reported = player.activeDevice?.volumePercent
-        if let dragged = draggedVolume, dragged.deviceId == deviceId,
-           dragged.reportedPercent == reported
-        {
+        if let dragged = draggedVolume, dragged.deviceId == deviceId {
             return dragged.volume
         }
         // Unknown only while the device list has not caught up with the active id.
-        return reported.map { Double($0) / 100 } ?? 0
+        return player.activeDevice?.volumePercent.map { Double($0) / 100 } ?? 0
     }
 
     /// Whether the slider moves nothing: no device is active, or the active one refuses volume
@@ -151,13 +148,17 @@ final class PlaybackViewModel {
         volumeSubject.send(newVolume)
     }
 
-    /// Shows a volume on its way to the device, until the device reports one.
+    /// Shows a volume on its way to the device, until the device reports it. Its reports of the
+    /// volumes before, sent a moment earlier in the same drag, do not end it, or the slider jumps
+    /// back and a quick second ⌘↑ steps from the old volume. After 2 s the device's own counts.
     private func showVolume(_ volume: Double, of deviceId: String) {
-        draggedVolume = DraggedVolume(
-            deviceId: deviceId,
-            volume: volume,
-            reportedPercent: player.activeDevice?.volumePercent,
-        )
+        draggedVolume = DraggedVolume(deviceId: deviceId, volume: volume)
+        draggedVolumeExpiry?.cancel()
+        draggedVolumeExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.draggedVolume = nil
+        }
     }
 
     /// Moves what the slider shows by `delta`, held to 0–1, as ⌘↑ and ⌘↓ do. A step at either
@@ -172,11 +173,14 @@ final class PlaybackViewModel {
     private struct DraggedVolume {
         let deviceId: String
         let volume: Double
-        /// What the device reported when the drag moved; a report since replaces the drag.
-        let reportedPercent: Int?
+
+        var percent: Int {
+            Int((volume * 100).rounded())
+        }
     }
 
     private var draggedVolume: DraggedVolume?
+    private var draggedVolumeExpiry: Task<Void, Never>?
 
     var isShuffleEnabled: Bool {
         shown?.shuffle ?? false
@@ -457,11 +461,10 @@ final class PlaybackViewModel {
     /// commands end the same in either order.
     func playShuffled(uri: String, trackUris: [String]) async {
         guard let index = trackUris.indices.randomElement() else { return }
-        await play(uri: uri, trackIndex: index, startingAtUri: trackUris[index])
         // After the play, so the context that plays now is the one asked: one that refuses
         // shuffle, as a radio does, refused it while it still played. Set, not toggled: the
         // state shown may still be the old context's.
-        setShuffle(true)
+        await start(.play(uri: uri, trackIndex: index, trackUri: trackUris[index]), then: .shuffle(true))
     }
 
     /// Starts song radio: the track's radio playlist, played wherever `play` plays, as Spotify's
@@ -484,7 +487,9 @@ final class PlaybackViewModel {
     /// Starts content on the device `playbackDevice` names, once the session is up. The
     /// cluster reports what it plays, and the bar and the queue follow it through the player
     /// model.
-    private func start(_ command: ConnectCommand) async {
+    ///
+    /// `next` goes to the same device, once that took the play.
+    private func start(_ command: ConnectCommand, then next: ConnectCommand? = nil) async {
         await initializeIfNeeded()
 
         isLoading = true
@@ -492,6 +497,13 @@ final class PlaybackViewModel {
 
         do {
             try await perform(command)
+            if let next {
+                do {
+                    try await perform(next)
+                } catch let error as SpclientError where error.isDeclined {
+                    debugLog("PlaybackViewModel", "\(next.endpoint.rawValue) declined: \(error.localizedDescription)")
+                }
+            }
         } catch let refusal as PlaybackRefusal {
             show(refusal)
         } catch {
@@ -538,6 +550,37 @@ final class PlaybackViewModel {
         return id
     }
 
+    /// The command under way that makes Soloist the active device: a play, or one that takes the
+    /// last playback over.
+    private var takeover: Task<Void, any Error>?
+
+    /// Sends along `route`, once a takeover under way is through: a command that overtook it found
+    /// Soloist idle still, or took the old playback over again. The device is active from then on,
+    /// ahead of the cluster, as after a transfer (`DeviceService`).
+    private func send(
+        along route: () throws(PlaybackRefusal) -> CommandRoute,
+        takesOver: Bool = true,
+        _ send: @escaping (CommandRoute) async throws -> Void,
+    ) async throws {
+        while let takeover {
+            _ = await takeover.result
+        }
+        let route = try route()
+        guard takesOver, !route.isActive else { return try await send(route) }
+
+        let activeBefore = player.activeDeviceId
+        let task = Task {
+            defer { takeover = nil }
+            try await send(route)
+            // Another one the cluster has named meanwhile is newer.
+            if player.activeDeviceId == activeBefore {
+                player.setActiveDevice(route.to)
+            }
+        }
+        takeover = task
+        try await task.value
+    }
+
     /// Where every command but a play goes: to the active device, or with nobody active to
     /// Soloist, which plays for this Mac.
     ///
@@ -563,15 +606,16 @@ final class PlaybackViewModel {
     /// failure is the caller's to show. Returning means that Spotify took it: what plays then
     /// arrives with the cluster's next report.
     func perform(_ command: ConnectCommand) async throws {
-        let route = try command.endpoint == .play
-            ? route(to: playbackDevice(activeDeviceId: player.activeDeviceId))
-            : commandRoute()
-        try await route.send(command)
+        try await send(along: { () throws(PlaybackRefusal) in
+            try command.endpoint == .play
+                ? route(to: playbackDevice(activeDeviceId: player.activeDeviceId))
+                : commandRoute()
+        }, takesOver: command.endpoint != .pause) { try await $0.send(command) }
     }
 
     /// `perform(_:)` for adding to the queue, which can be more than one command.
     func queue(uri: String) async throws {
-        try await commandRoute().queue(uri)
+        try await send(along: commandRoute) { try await $0.queue(uri) }
     }
 
     /// Sends a transport command for one of the window's controls, along `commandRoute`. Returns
@@ -620,7 +664,7 @@ final class PlaybackViewModel {
             // Callers anchor after this returns, and this runs after them.
             let promise = promisesPosition ? optimisticAnchorTime : nil
             do {
-                try await send(route)
+                try await self.send(along: commandRoute, send)
             } catch is CancellationError {
                 // A newer load took over, as a second skip does; it reports for itself.
             } catch {
@@ -1072,7 +1116,7 @@ final class PlaybackViewModel {
             for await reported in Observations({ player.activeDevice?.volumePercent }) {
                 // For good, or the drag would show again once the device is back at the volume
                 // it had before.
-                guard let self, let dragged = draggedVolume, dragged.reportedPercent != reported else { continue }
+                guard let self, let dragged = draggedVolume, dragged.percent == reported else { continue }
                 draggedVolume = nil
             }
         }
@@ -1341,6 +1385,9 @@ final class PlaybackViewModel {
     func toggleCurrentTrackFavorite() async {
         guard let trackId = currentTrackId, let trackService else { return }
 
+        // Unknown until the heart of a track was first asked for, and read as not saved: ⌘L then
+        // saved a favorite a second time instead of removing it.
+        await trackService.ensureFavoriteStatuses(trackIds: [trackId])
         do {
             try await trackService.toggleFavorite(trackId: trackId)
         } catch {
@@ -1357,7 +1404,7 @@ final class PlaybackViewModel {
         volumeSubscription = volumeSubject
             .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
             .sink { [weak self] newVolume in
-                Task { try? await self?.sendVolume(percent: Int((newVolume * 100).rounded())) }
+                Task { await self?.sendDraggedVolume(newVolume) }
             }
     }
 
@@ -1373,6 +1420,17 @@ final class PlaybackViewModel {
         } catch {
             draggedVolume = nil
             throw error
+        }
+    }
+
+    private func sendDraggedVolume(_ volume: Double) async {
+        do {
+            try await sendVolume(percent: Int((volume * 100).rounded()))
+        } catch is PlaybackRefusal {
+            // The device went inactive or takes no volume, which greys the slider.
+        } catch {
+            draggedVolume = nil
+            errorMessage = error.localizedDescription
         }
     }
 

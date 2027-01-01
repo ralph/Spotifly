@@ -220,6 +220,10 @@ struct Playlist: Identifiable, Hashable, Encodable {
     /// re-fetched on every single visit.
     var tracksLoaded: Bool
 
+    /// The state of the playlist on Spotify the details were read from. Another one means a change,
+    /// perhaps of the rows. Nil where the source names none, as search does.
+    var revision: String?
+
     /// Known count from API (before tracks are loaded)
     private var _knownTrackCount: Int?
 
@@ -247,6 +251,7 @@ struct Playlist: Identifiable, Hashable, Encodable {
         totalDurationMs: Int? = nil,
         knownTrackCount: Int? = nil,
         tracksLoaded: Bool = false,
+        revision: String? = nil,
     ) {
         self.id = id
         self.name = name
@@ -259,6 +264,7 @@ struct Playlist: Identifiable, Hashable, Encodable {
         self.items = items
         self.totalDurationMs = totalDurationMs
         self.tracksLoaded = tracksLoaded
+        self.revision = revision
         _knownTrackCount = knownTrackCount
     }
 }
@@ -487,28 +493,6 @@ extension Sequence where Element: Hashable {
     }
 }
 
-extension Array {
-    /// The index of the element matching `predicate` that is nearest `target`, the earlier one
-    /// on a tie, or nil when none matches.
-    ///
-    /// For a track a list can hold more than once: the track a double-click starts at, and a
-    /// row of the queue a jump names. Searches outward from `target`, so it stops at the nearest
-    /// match. A `target` outside the list counts from its nearer end.
-    nonisolated func nearestIndex(to target: Int, where predicate: (Element) -> Bool) -> Int? {
-        guard !isEmpty else { return nil }
-        let target = Swift.min(Swift.max(target, 0), count - 1)
-        for distance in 0 ... Swift.max(target, count - 1 - target) {
-            if target - distance >= 0, predicate(self[target - distance]) {
-                return target - distance
-            }
-            if distance > 0, target + distance < count, predicate(self[target + distance]) {
-                return target + distance
-            }
-        }
-        return nil
-    }
-}
-
 // MARK: - Duration Formatting
 
 /// Format milliseconds as track time (e.g., "3:45")
@@ -599,5 +583,11 @@ struct PaginationState: Encodable {
         self.total = total
         nextOffset = offset
         hasMore = receivedCount > 0 && offset < total
+    }
+
+    /// A row already loaded left the list on Spotify, so the rows after it moved up by one: the
+    /// next page starts one earlier, or it would skip a row.
+    mutating func rowRemoved() {
+        nextOffset = nextOffset.map { max(0, $0 - 1) }
     }
 }

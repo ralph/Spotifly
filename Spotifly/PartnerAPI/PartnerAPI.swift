@@ -148,7 +148,7 @@ nonisolated struct PartnerAPI: Sendable {
     ) async throws -> Envelope {
         let request = try makeRequest(operation, variables: variables)
         debugLog("PartnerAPI", "[POST] \(Self.endpoint.absoluteString) \(operation.name)")
-        let sent = try await operation.retriesPassingFailures ? credentials.read(request) : credentials.send(request)
+        let sent = try await credentials.read(request)
 
         guard sent.status == 200 else {
             throw Self.failure(operation: operation, status: sent.status, body: sent.body)

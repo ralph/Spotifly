@@ -17,6 +17,8 @@ final class WindowState {
 
     /// Store the previous window frame to restore when exiting mini player
     private var savedWindowFrame: NSRect?
+    /// The window that shows the mini player, which leaving it restores: Settings can be in front.
+    @ObservationIgnored private weak var miniPlayerWindow: NSWindow?
 
     /// Wide enough for the whole bar, volume and time included.
     static let miniPlayerSize = NSSize(width: NowPlayingBarView.maxBarWidth, height: 96)
@@ -39,6 +41,7 @@ final class WindowState {
 
         // Save current window frame before switching
         savedWindowFrame = window.frame
+        miniPlayerWindow = window
 
         // Set mini player mode FIRST so SwiftUI removes the navigation views
         // before we resize the window
@@ -64,8 +67,7 @@ final class WindowState {
     }
 
     func exitMiniPlayerMode(window preferredWindow: NSWindow? = nil) {
-        guard isMiniPlayerMode else { return }
-        guard let window = resolvedWindow(preferred: preferredWindow) else { return }
+        guard isMiniPlayerMode, let window = resolvedWindow(preferred: preferredWindow ?? miniPlayerWindow) else { return }
 
         // Restore resizable style
         window.styleMask.insert(.resizable)

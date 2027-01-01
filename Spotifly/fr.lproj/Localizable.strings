@@ -301,6 +301,7 @@
 "error.delete_playlist %@" = "Impossible de supprimer la playlist : %@";
 "error.unfollow_playlist %@" = "Impossible de ne plus suivre la playlist : %@";
 "error.update_playlist %@" = "Impossible de mettre à jour la playlist : %@";
+"error.cover_not_an_image" = "Spotifly ne peut pas lire ce fichier comme une image";
 "error.reorder_tracks %@" = "Impossible de réorganiser les titres : %@";
 "error.remove_album %@" = "Impossible de retirer l'album : %@";
 "error.save_album %@" = "Impossible d'enregistrer l'album : %@";

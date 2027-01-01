@@ -182,7 +182,13 @@ private struct LoggedInContextToolbarActions: View {
                 }
             } else {
                 Button("artist.menu.follow", systemImage: "person.badge.plus") {
-                    Task { try? await artistService.followArtist(artistId: artist.id) }
+                    Task {
+                        do {
+                            try await artistService.followArtist(artistId: artist.id)
+                        } catch {
+                            playbackViewModel.errorMessage = String(localized: "error.follow_artist \(error.localizedDescription)")
+                        }
+                    }
                 }
             }
         }
@@ -212,7 +218,13 @@ private struct LoggedInContextToolbarActions: View {
                 }
             } else {
                 Button("playlist.menu.follow", systemImage: "plus.circle") {
-                    Task { try? await playlistService.followPlaylist(playlistId: playlist.id) }
+                    Task {
+                        do {
+                            try await playlistService.followPlaylist(playlistId: playlist.id)
+                        } catch {
+                            playbackViewModel.errorMessage = String(localized: "error.update_playlist \(error.localizedDescription)")
+                        }
+                    }
                 }
             }
         }

@@ -109,9 +109,7 @@ struct PlaylistAddReconciliationTests {
         let store = seededStore()
         let service = PlaylistService(store: store, spclientAPI: writes())
 
-        await #expect(throws: (any Error).self) {
-            try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
-        }
+        try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
 
         let playlist = try #require(store.playlists["p1"])
         // The optimistic row stays on screen; only the "these are Spotify's uids" claim goes.
@@ -129,9 +127,7 @@ struct PlaylistAddReconciliationTests {
         let store = seededStore()
         let service = PlaylistService(store: store, spclientAPI: writes())
 
-        await #expect(throws: (any Error).self) {
-            try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
-        }
+        try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
 
         // What a library page, a search result or the start page upserts: name and cover,
         // no items.
@@ -181,9 +177,7 @@ struct PlaylistAddReconciliationTests {
             spclientAPI: writes(reload: { throw CancellationError() }),
         )
 
-        await #expect(throws: CancellationError.self) {
-            try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
-        }
+        try await service.addTracksToPlaylist(playlistId: "p1", trackIds: ["t2"])
 
         let playlist = try #require(store.playlists["p1"])
         // The replacement's result stands: it is still the loaded one, and its rows are still

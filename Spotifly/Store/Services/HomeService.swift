@@ -184,7 +184,7 @@ final class HomeService {
             store.setHomePage(sections: shown.isEmpty ? [] : [HomeSection(id: "recently-played", title: nil, items: shown, isRecentlyPlayed: true)])
 
             store.hasLoadedHome = true
-        } catch is CancellationError {
+        } catch where isCancellation(error) {
             // A superseded load leaves the page as it was rather than reporting a failure.
         } catch {
             store.homeErrorMessage = error.localizedDescription

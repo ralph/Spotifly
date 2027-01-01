@@ -131,7 +131,11 @@ struct SpeakerRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 Task {
-                    try? await deviceService.transferPlayback(to: device)
+                    do {
+                        try await deviceService.transferPlayback(to: device)
+                    } catch {
+                        playbackViewModel.errorMessage = error.localizedDescription
+                    }
                 }
             } label: {
                 HStack(spacing: 12) {

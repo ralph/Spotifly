@@ -1,7 +1,7 @@
 # Redesign: the player bar
 
 Status: **Done**, 2026-10-21, PR #206. Second of the stacked redesign PRs. Repeat on a mirrored
-track with nothing active joins `plans/open/shuffle-and-queue-on-a-mirrored-track.md`
+track with nothing active joins `plans/done/shuffle-and-queue-on-a-mirrored-track.md`
 Components: `Spotifly/Views/NowPlayingBarView.swift`, `Spotifly/ViewModels/PlaybackViewModel.swift`,
 `Spotifly/SpotifyPlayer.swift`, `Spotifly/PartnerAPI/ConnectState.swift`, `Spotifly/SpotiflyApp.swift`,
 `Spotifly/*.lproj/Localizable.strings`

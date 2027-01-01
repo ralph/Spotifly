@@ -77,7 +77,7 @@ went on showing the Mac's paused track. Now a track held here paused gives way t
 cluster names active and playing, as a paused active device does. Only playing: a device that is
 named but paused might be the sender of a paused handover still loading here.
 
-Left for `plans/open/shuffle-and-queue-on-a-mirrored-track.md`: Shuffle and Add to Queue still act
+Left for `plans/done/shuffle-and-queue-on-a-mirrored-track.md`: Shuffle and Add to Queue still act
 on the empty local queue with no device active.
 
 Not changed here: this Mac's Previous went back to the previous track whenever there was one,
