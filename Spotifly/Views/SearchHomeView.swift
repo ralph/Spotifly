@@ -29,7 +29,7 @@ struct SearchHomeView: View {
                                 Button {
                                     // The toolbar's field follows the search shown.
                                     Task {
-                                        await searchService.search(query: query)
+                                        guard await searchService.search(query: query) else { return }
                                         navigationCoordinator.navigateToSearchResults(query: query)
                                     }
                                 } label: {

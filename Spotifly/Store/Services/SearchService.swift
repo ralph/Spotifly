@@ -30,6 +30,9 @@ final class SearchService {
     /// The kinds whose further page is loading, so a second press does not ask again.
     private(set) var loadingMore: Set<SearchKind> = []
 
+    /// Counts the searches, so that one a newer search overtook does not open its page.
+    private var searchGeneration = 0
+
     init(
         store: AppStore,
         partner: PartnerAPI = PartnerAPI(),
@@ -46,19 +49,21 @@ final class SearchService {
     // MARK: - Search
 
     /// The search page's search: its results go to the page, and `query` to the recent searches.
-    func search(query: String) async {
-        guard !query.isEmpty, !store.searchIsLoading else { return }
-
-        store.searchIsLoading = true
+    /// Returns whether its page is the one to open: not if a newer search started meanwhile.
+    @discardableResult
+    func search(query: String) async -> Bool {
+        guard !query.isEmpty else { return false }
+        searchGeneration += 1
+        let generation = searchGeneration
 
         do {
             try await store.setSearchResults(results(for: query), for: query)
             remember(query)
         } catch {
+            guard generation == searchGeneration else { return false }
             store.setSearchFailure(error, for: query)
         }
-
-        store.searchIsLoading = false
+        return generation == searchGeneration
     }
 
     /// The first page of `query`'s results, of one kind or of all, with their entities in the

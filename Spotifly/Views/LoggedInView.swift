@@ -209,12 +209,12 @@ struct LoggedInView: View {
         let query = searchText
         Task {
             debugLog("Search", "Starting search for: \(query)")
-            await session.searchService.search(query: query)
+            let isNewest = await session.searchService.search(query: query)
             debugLog("Search", "After search - results: \(session.store.searchResults(for: query) != nil), error: \(session.store.failedSearch?.failure.message ?? "nil")")
-            // The page opens for a failure too, to say so. The field can be cleared while the
-            // request is in flight, which already left the results view; do not navigate back
-            // into it behind the user.
-            if !searchText.isEmpty {
+            // The page opens for a failure too, to say so. The field can change while the request
+            // is in flight: cleared, it already left the results view, and with new text in it,
+            // opening this page would put the old query back over it.
+            if isNewest, searchText == query {
                 navigationCoordinator.navigateToSearchResults(query: query)
             }
         }

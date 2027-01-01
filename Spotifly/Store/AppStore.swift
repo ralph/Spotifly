@@ -68,7 +68,6 @@ final class AppStore {
     /// Oldest to newest, used to enforce the bounded query cache.
     private(set) var searchResultQueries: [String] = []
     private(set) var searchCacheEvictionRevision: UInt64 = 0
-    var searchIsLoading = false
     /// The last submitted search that failed, which its results page shows in their place,
     /// with Try again. Replaced by the next answer, and gone when the field is emptied.
     private(set) var failedSearch: FailedSearch?
