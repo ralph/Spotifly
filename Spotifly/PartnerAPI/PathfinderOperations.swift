@@ -45,11 +45,6 @@ import Foundation
 nonisolated struct PathfinderOperation: Sendable, Equatable {
     let name: String
     let sha256Hash: String
-    /// Whether a failure that may pass is asked for again
-    /// (`SpotifyCredentials.retryingPassingFailures`). Not for a mutation, which may have
-    /// happened, and must not happen twice; nor for `areEntitiesInLibrary`, which every heart on
-    /// screen asks on its own, and whose failure leaves the heart as it was.
-    var retriesPassingFailures = true
 
     static let searchTracks = PathfinderOperation(
         name: "searchTracks",
