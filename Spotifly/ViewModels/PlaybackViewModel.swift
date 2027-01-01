@@ -457,11 +457,10 @@ final class PlaybackViewModel {
     /// commands end the same in either order.
     func playShuffled(uri: String, trackUris: [String]) async {
         guard let index = trackUris.indices.randomElement() else { return }
-        await play(uri: uri, trackIndex: index, startingAtUri: trackUris[index])
         // After the play, so the context that plays now is the one asked: one that refuses
         // shuffle, as a radio does, refused it while it still played. Set, not toggled: the
         // state shown may still be the old context's.
-        setShuffle(true)
+        await start(.play(uri: uri, trackIndex: index, trackUri: trackUris[index]), then: .shuffle(true))
     }
 
     /// Starts song radio: the track's radio playlist, played wherever `play` plays, as Spotify's
@@ -484,7 +483,9 @@ final class PlaybackViewModel {
     /// Starts content on the device `playbackDevice` names, once the session is up. The
     /// cluster reports what it plays, and the bar and the queue follow it through the player
     /// model.
-    private func start(_ command: ConnectCommand) async {
+    ///
+    /// `next` goes to the same device, once that took the play (`handover`).
+    private func start(_ command: ConnectCommand, then next: ConnectCommand? = nil) async {
         await initializeIfNeeded()
 
         isLoading = true
@@ -492,6 +493,13 @@ final class PlaybackViewModel {
 
         do {
             try await perform(command)
+            if let next {
+                do {
+                    try await perform(next)
+                } catch let error as SpclientError where error.isDeclined {
+                    debugLog("PlaybackViewModel", "\(next.endpoint.rawValue) declined: \(error.localizedDescription)")
+                }
+            }
         } catch let refusal as PlaybackRefusal {
             show(refusal)
         } catch {
@@ -538,6 +546,41 @@ final class PlaybackViewModel {
         return id
     }
 
+    /// The device playback was just sent to. The cluster names it active only a moment later, and
+    /// a command right after a play went to the device active before, or with nobody active
+    /// treated Soloist as idle still.
+    private struct Handover {
+        let device: String
+        let activeBefore: String?
+        let at = ContinuousClock.now
+    }
+
+    private var handover: Handover?
+
+    /// The active device, or the one playback is on its way to, until the cluster names another
+    /// active one than before, or 3 s on.
+    private var commandTarget: String? {
+        if let handover, handover.activeBefore == player.activeDeviceId, .now - handover.at < .seconds(3) {
+            return handover.device
+        }
+        return player.activeDeviceId
+    }
+
+    /// Sends along `route`, and remembers a device that becomes the active one by it.
+    private func send(along route: CommandRoute, _ send: (CommandRoute) async throws -> Void) async throws {
+        if !route.isActive {
+            handover = Handover(device: route.to, activeBefore: player.activeDeviceId)
+        }
+        do {
+            try await send(route)
+        } catch {
+            if !route.isActive {
+                handover = nil
+            }
+            throw error
+        }
+    }
+
     /// Where every command but a play goes: to the active device, or with nobody active to
     /// Soloist, which plays for this Mac.
     ///
@@ -548,15 +591,15 @@ final class PlaybackViewModel {
     /// Nobody active is checked here, before any request: connect-state addresses the target in
     /// the *url*, so with nobody active there is no url to build.
     private func commandRoute() throws(PlaybackRefusal) -> CommandRoute {
-        if let active = player.activeDeviceId {
-            return try route(to: active)
+        if let target = commandTarget {
+            return try route(to: target)
         }
         return try route(to: playbackDevice(activeDeviceId: nil))
     }
 
     private func route(to device: String) throws(PlaybackRefusal) -> CommandRoute {
         guard let from = commandSource else { throw .notConnected }
-        return CommandRoute(from: from, to: device, isActive: device == player.activeDeviceId)
+        return CommandRoute(from: from, to: device, isActive: device == commandTarget)
     }
 
     /// Sends a play where `playbackDevice` says, and any other command along `commandRoute`. Its
@@ -566,12 +609,12 @@ final class PlaybackViewModel {
         let route = try command.endpoint == .play
             ? route(to: playbackDevice(activeDeviceId: player.activeDeviceId))
             : commandRoute()
-        try await route.send(command)
+        try await send(along: route) { try await $0.send(command) }
     }
 
     /// `perform(_:)` for adding to the queue, which can be more than one command.
     func queue(uri: String) async throws {
-        try await commandRoute().queue(uri)
+        try await send(along: commandRoute()) { try await $0.queue(uri) }
     }
 
     /// Sends a transport command for one of the window's controls, along `commandRoute`. Returns
@@ -620,7 +663,7 @@ final class PlaybackViewModel {
             // Callers anchor after this returns, and this runs after them.
             let promise = promisesPosition ? optimisticAnchorTime : nil
             do {
-                try await send(route)
+                try await self.send(along: route, send)
             } catch is CancellationError {
                 // A newer load took over, as a second skip does; it reports for itself.
             } catch {
