@@ -351,8 +351,10 @@ final class AppStore {
     }
 
     /// Append playlist IDs (for pagination)
+    /// Skips a playlist already listed: one created or followed goes to the top of Spotify's list,
+    /// which moves the last row shown onto the next page.
     func appendUserPlaylistIds(_ ids: [String]) {
-        userPlaylistIds.append(contentsOf: ids)
+        userPlaylistIds.append(contentsOf: ids.filter { !userPlaylistIds.contains($0) })
     }
 
     /// Set user's album IDs (replaces existing)
@@ -422,6 +424,9 @@ final class AppStore {
             favoritesPagination.total -= 1
         }
         resolvedFavoriteTrackIds.insert(trackId)
+        if savedTrackIds.contains(trackId) {
+            favoritesPagination.rowRemoved()
+        }
         savedTrackIds.removeAll { $0 == trackId }
         favoriteAddedAt[trackId] = nil
     }
@@ -517,6 +522,9 @@ final class AppStore {
 
     /// Remove playlist from user's library
     func removePlaylistFromUserLibrary(_ playlistId: String) {
+        if userPlaylistIds.contains(playlistId) {
+            playlistsPagination.rowRemoved()
+        }
         userPlaylistIds.removeAll { $0 == playlistId }
         playlists.removeValue(forKey: playlistId)
         deletedEntitySelections.insert(.playlist(id: playlistId))

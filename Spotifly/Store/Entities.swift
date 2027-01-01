@@ -600,4 +600,10 @@ struct PaginationState: Encodable {
         nextOffset = offset
         hasMore = receivedCount > 0 && offset < total
     }
+
+    /// A row already loaded left the list on Spotify, so the rows after it moved up by one: the
+    /// next page starts one earlier, or it would skip a row.
+    mutating func rowRemoved() {
+        nextOffset = nextOffset.map { max(0, $0 - 1) }
+    }
 }
