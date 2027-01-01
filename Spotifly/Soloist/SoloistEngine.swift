@@ -102,6 +102,8 @@ final class SoloistEngine {
     /// Whether Soloist plays, by its own word: Spotify's cluster says so a second or two later.
     private var isPlaying = false
     private var watchesOutputs = false
+    /// Counts the stops, so a start that has not launched its process yet gives up after one.
+    private var stops = 0
 
     private init() {}
 
@@ -140,6 +142,7 @@ final class SoloistEngine {
         UserDefaults.standard.set(true, forKey: Self.setUpKey)
         restartsInARow = 0
         await stop()
+        await startToEnd()
         await start()
     }
 
@@ -156,6 +159,7 @@ final class SoloistEngine {
         }
         isStarting = true
         defer { isStarting = false }
+        let stopsBefore = stops
 
         do {
             try Self.makePrivateDirectories()
@@ -165,6 +169,7 @@ final class SoloistEngine {
             guard await SoloistInstaller.isSpotifys(executable) else {
                 throw SoloistInstaller.Failure.notSpotifys
             }
+            guard stops == stopsBefore else { throw CancellationError() }
             status = .starting
             await stopLeftoverChild()
             watchOutputs()
@@ -172,8 +177,12 @@ final class SoloistEngine {
                 forgetOutputDevice()
             }
             try await hand(key, to: executable)
+            guard stops == stopsBefore else { throw CancellationError() }
             try launch(executable, key: key)
             try await connectSocket()
+        } catch is CancellationError {
+            // Stopped meanwhile, by a logout, a quit or a new key, whose status stands.
+            debugLog("Soloist", "Start given up")
         } catch {
             debugLog("Soloist", "Start failed: \(error)")
             await stop()
@@ -279,6 +288,7 @@ final class SoloistEngine {
     /// regardless. A crash of the app leaves it running, and the next start stops it
     /// (`stopLeftoverChild`).
     func stop() async {
+        stops += 1
         socket?.cancel()
         socket = nil
         playsOnWhenReady = false
@@ -509,15 +519,20 @@ final class SoloistEngine {
     private func restart() async {
         // A start in progress, an earlier choice's included, would fail if its process were
         // stopped under it; once it is done, this one restarts with the latest choice.
-        while isStarting {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        await startToEnd()
         guard process != nil else { return }
         // Another change just before this one may have left it still to play on.
         let playsOn = playsOnWhenReady || isPlaying
         await stop()
         playsOnWhenReady = playsOn
         await start()
+    }
+
+    /// Waits for a start in progress.
+    private func startToEnd() async {
+        while isStarting {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     private func forgetOutputDevice() {
