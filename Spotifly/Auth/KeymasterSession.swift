@@ -195,8 +195,14 @@ actor KeymasterSession {
             merged.username = current.username
         }
 
-        try store.save(merged)
+        // Spotify has replaced the spent refresh token, so the new one counts even if the keychain
+        // refuses it: dropped, the next refresh would spend the dead one and sign the user out.
         tokens = merged
+        do {
+            try store.save(merged)
+        } catch {
+            debugLog("KeymasterSession", "The refreshed grant was not saved: \(error)")
+        }
         return merged
     }
 }

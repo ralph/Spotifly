@@ -148,8 +148,13 @@ final class WebAPIAccount {
         do {
             let fresh = try await task.value
             guard startedAt == generation else { throw WebAPIError.notSetUp }
-            try store.save(fresh)
+            // Kept even if the keychain refuses it, as `KeymasterSession.refreshed` does.
             tokens = fresh
+            do {
+                try store.save(fresh)
+            } catch {
+                debugLog("WebAPIAccount", "The refreshed grant was not saved: \(error)")
+            }
             return fresh
         } catch KeymasterAuthError.grantRevoked {
             guard startedAt == generation else { throw WebAPIError.notSetUp }
