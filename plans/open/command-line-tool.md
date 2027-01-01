@@ -168,7 +168,7 @@ list without a difference, the same list with a symbol for the tool, and a secon
 - **AppleScript**: macOS asks for permission for each app that controls another, and it needs a
   scripting definition next to SwiftUI.
 - **App Intents**, for the Shortcuts app: added later on the same commands
-  (`plans/open/shortcuts-actions.md`). A shell or an agent would need a shortcut made by hand first.
+  (`plans/done/shortcuts-actions.md`). A shell or an agent would need a shortcut made by hand first.
 
 ### Steps
 

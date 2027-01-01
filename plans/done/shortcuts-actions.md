@@ -1,6 +1,6 @@
 # Actions for the Shortcuts app
 
-Status: **Open**, built 2027-01-01; not yet tried in the Shortcuts app
+Status: **Done** 2027-01-01, tried in the Shortcuts app with a notarized build of 2.3.0
 Components: `Spotifly/Shortcuts/`, `Spotifly/CommandLine/CommandRunner.swift`,
 `Spotifly/SpotiflyApp.swift`, `Spotifly/{en,de,fr}.lproj/Localizable.strings`
 Found: 2027-01-01, a next step after the `spotifly` command
@@ -30,8 +30,8 @@ experience is that it does not work well enough to promise it.
 
 - [x] Unit tests: links, the play/pause toggle, failures, and a translation for every text.
 - [x] The metadata in the built app has all seven actions and their texts.
-- [ ] Each action in the Shortcuts app, also with a wrong value.
-- [ ] One action with Spotifly not running: it plays, and no window opens.
+- [x] Each action in the Shortcuts app, also with a wrong value.
+- [x] One action with Spotifly not running: it plays, and no window opens.
 
-The last two need the build in `/Applications`: macOS lists the actions of only one copy of an app,
+The last two, by Ralph on 2027-01-01, need the build in `/Applications`: macOS lists the actions of only one copy of an app,
 and a release there hides those of a Debug build.

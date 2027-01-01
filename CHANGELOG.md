@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Actions for the Shortcuts app.** Play by name or by link, play, pause and skip, set the volume and shuffle, play on another device, and get the current song, whose name, artist, album and link the next action can use. They do what the `spotifly` command does, and start Spotifly if it does not run. Plan: `plans/open/shortcuts-actions.md`.
+- **Actions for the Shortcuts app.** Play by name or by link, play, pause and skip, set the volume and shuffle, play on another device, and get the current song, whose name, artist, album and link the next action can use. They do what the `spotifly` command does, and start Spotifly if it does not run. Plan: `plans/done/shortcuts-actions.md`.
 - **More of the app works with VoiceOver and the keyboard.** The track menu has Play, and in one's own playlist Move Up and Move Down, which only dragging did. The start page's top tracks take focus and play with Return. VoiceOver names the playing row, why a song does not play, where a row of the queue comes from, headings, and errors shown in a page. Repeat shows a dot while it is on with Differentiate Without Color, and the playing row's waveform stands still with Reduce Motion.
 
 ### Changed
