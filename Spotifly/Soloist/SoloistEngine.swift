@@ -201,10 +201,14 @@ final class SoloistEngine {
             guard build.isDue(at: now) else { return build }
             // A failed renewal leaves the old build running until the next launch tries again.
             status = .installing
-            return await (try? SoloistInstaller.install(into: Self.root)) ?? build
+            guard let fresh = try? await SoloistInstaller.install(into: Self.root) else { return build }
+            SoloistInstaller.removeBuilds(in: Self.root, except: fresh)
+            return fresh
         }
         status = .installing
-        return try await SoloistInstaller.install(into: Self.root)
+        let fresh = try await SoloistInstaller.install(into: Self.root)
+        SoloistInstaller.removeBuilds(in: Self.root, except: fresh)
+        return fresh
     }
 
     // MARK: - The process
