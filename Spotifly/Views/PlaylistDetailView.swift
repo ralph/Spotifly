@@ -291,6 +291,7 @@ struct PlaylistDetailView: View {
     /// Runs a change to the playlist, and shows what went wrong where the page shows its errors.
     private func updating(_ change: @escaping () async throws -> Void) {
         Task {
+            failure = nil
             do {
                 try await change()
             } catch {

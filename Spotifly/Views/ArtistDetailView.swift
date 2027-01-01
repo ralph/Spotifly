@@ -126,6 +126,7 @@ struct ArtistDetailView: View {
 
             LibraryToggleButton(isOn: isFollowed, onTitle: "detail.following", offTitle: "detail.follow") {
                 Task {
+                    failure = nil
                     do {
                         try await artistService.followArtist(artistId: artistId)
                     } catch {
