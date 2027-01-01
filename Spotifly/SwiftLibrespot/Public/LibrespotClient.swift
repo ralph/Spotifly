@@ -39,6 +39,11 @@ public actor LibrespotClient {
     /// such an event landed must abandon rather than write its results.
     private var lifecycleGeneration = 0
     private var reconnectTask: Task<Void, Never>?
+    /// From the Mac's sleep to its wake the connection is down on purpose: a recovery that went on
+    /// would reconnect in every dark wake.
+    private var isAsleep = false
+    /// How many recoveries failed in a row, which spaces out the next ones.
+    private var failedRecoveries = 0
 
     // MARK: - Snapshots (what the app shows)
 
@@ -76,6 +81,7 @@ public actor LibrespotClient {
     /// (`LibrespotSession.connect`).
     func initialize(credentials: SpotifyCredentials) async throws {
         shuttingDown = false
+        isAsleep = false
         let generation = lifecycleGeneration
 
         reconnectTask?.cancel()
@@ -157,6 +163,8 @@ public actor LibrespotClient {
     /// revives it on wake.
     public func disconnect() {
         debugLog("LibrespotClient", "Disconnect requested")
+        isAsleep = true
+        reconnectTask?.cancel()
         Task { await session?.disconnect() }
     }
 
@@ -176,17 +184,44 @@ public actor LibrespotClient {
     /// Reconnects the session it has, for an account still signed in: a logout forgets the
     /// session's credentials (`clearCredentials`), so a signed-out account is never
     /// reconnected.
+    ///
+    /// A failed one arms the next: while the network is away each fails at once, and nothing else
+    /// asks again. The session's `.failed` event, which did, can come while this one still holds
+    /// the claim, and then it starts nothing.
     private func runRecovery() async {
-        defer { flags.withLock { $0.recovering = false } }
-        guard !shuttingDown, let session, let credentials = await session.currentCredentials else { return }
+        guard !shuttingDown, let session, let credentials = await session.currentCredentials else {
+            flags.withLock { $0.recovering = false }
+            return
+        }
 
+        var failure: (any Error)?
         do {
             try await session.connect(signing: credentials)
+        } catch {
+            failure = error
+        }
+
+        flags.withLock { $0.recovering = false }
+        if isAsleep {
+            await session.disconnect()
+        } else if let failure {
+            debugLog("LibrespotClient", "Recovery failed: \(failure)")
+            publishConnectionState(connected: false, error: failure.localizedDescription)
+            failedRecoveries += 1
+            startAutoRecoveryIfNeeded()
+        } else {
             publishConnectionState(connected: true)
             debugLog("LibrespotClient", "Recovery succeeded")
-        } catch {
-            debugLog("LibrespotClient", "Recovery failed: \(error)")
-            publishConnectionState(connected: false, error: error.localizedDescription)
+        }
+    }
+
+    /// The Mac is awake, or someone asked to reconnect: recovers at once, or lets the recovery
+    /// under way go on trying.
+    private func reconnect(starting: Bool) async {
+        isAsleep = false
+        failedRecoveries = 0
+        if starting {
+            await runRecovery()
         }
     }
 
@@ -232,8 +267,8 @@ public actor LibrespotClient {
     /// working the problem.
     nonisolated func forceReconnectSync() -> ForceReconnectOutcome {
         let outcome = flags.withLock { $0.beginRecovery() }
-        if outcome == .started {
-            Task { await self.runRecovery() }
+        if outcome != .noSession {
+            Task { await self.reconnect(starting: outcome == .started) }
         }
         return outcome
     }
@@ -261,6 +296,7 @@ public actor LibrespotClient {
     private func handleSessionState(_ state: SessionState) {
         switch state {
         case .connected:
+            failedRecoveries = 0
             publishConnectionState(connected: true)
         case .failed:
             publishConnectionState(connected: false)
@@ -277,11 +313,13 @@ public actor LibrespotClient {
     }
 
     private func startAutoRecoveryIfNeeded() {
-        guard !shuttingDown, flags.withLock({ $0.beginRecovery() }) == .started else { return }
+        guard !shuttingDown, !isAsleep, flags.withLock({ $0.beginRecovery() }) == .started else { return }
 
+        // 1 s after a lost connection, then longer up to 16 s while the network stays away.
+        let pause = Duration.seconds(1 << min(failedRecoveries, 4))
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: pause)
             guard !Task.isCancelled else {
                 self?.flags.withLock { $0.recovering = false }
                 return
