@@ -2,7 +2,7 @@
 
 Status: **Done** 2027-01-01, verified live
 Components: `Spotifly/PartnerAPI/CommandRoute.swift`,
-`Spotifly/ViewModels/PlaybackViewModel.swift` (`Handover`)
+`Spotifly/ViewModels/PlaybackViewModel.swift` (`send(along:)`)
 Found: 2026-10-03, in the review of `plans/done/seek-on-a-mirrored-track-fails.md`
 
 ## Summary
@@ -37,14 +37,20 @@ Oasis song, and Next went through that one's queue.
 ## What was done
 
 - With nobody active, `CommandRoute.send` transfers the last playback to Soloist before any command
-  but a play, a pause and Play, which brings its own transfer. Paused stays paused, as in the web
-  player; Next plays there by itself.
+  but a play, a pause and Play, which brings its own transfer. It takes over paused, as the
+  bar shows it (`restore_paused: pause`): Spotify still has a song as playing in which Spotifly was
+  quit, and without that Shuffle started it. Next plays there by itself.
 - The cluster names Soloist active only a moment later, so a second command right behind took the
-  playback over again, and lost a play just sent. `PlaybackViewModel.Handover` remembers where
-  playback was just sent, until the cluster's active device changes or for 3 s.
+  playback over again, and lost a play just sent. `PlaybackViewModel.send(along:)` lets a command
+  wait for a takeover under way, and then counts the device as active, as a transfer from Speakers
+  does.
 
 Next on a single track, before Soloist has its autoplay tracks, stops at the track's start or is
 refused. Left as it is.
+
+Shuffle did not take effect in 3 of 45 takeovers, without an error; pressed again, it did. Not
+reproduced with a log. Waiting for the cluster to name Soloist active before sending it did not
+prevent it, so that was left out.
 
 ## Solution as proposed then
 
@@ -63,3 +69,5 @@ The playback shown was Soloist's own last; one from another device was not repea
 - [x] Next plays the next track.
 - [x] A track added to the queue plays on the next Next.
 - [x] A play with a shuffle right behind it, and a resume with a seek: both take effect.
+- [x] Two Nexts at once skip two tracks. Two Plays at once play; the second is refused, unseen.
+- [x] Quit in the middle of a song, relaunched: Shuffle and Repeat leave it paused.

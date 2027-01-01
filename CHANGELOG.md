@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Connect comes back after a longer network outage.** After a failed attempt, often nothing tried again until the Mac woke, Reconnect or a relaunch. It now keeps trying, every 1 to 16 seconds. A connection lost while it was being set up, and one a logout overtook, no longer count as connected, and Speakers names the last error.
-- **With no device active, every command goes on with the playback shown.** Only Play did. Shuffle, Repeat, Next, a click on the seek bar and Add to Queue made Soloist go on with what it had last played itself. Live-tested on 2027-01-01. Plan: `plans/done/shuffle-and-queue-on-a-mirrored-track.md`.
+- **With no device active, every command goes on with the playback shown.** Only Play did. Shuffle, Repeat, Next, a click on the seek bar and Add to Queue made Soloist go on with what it had last played itself. Only Play and Next start the music: quitting Spotifly in the middle of a song leaves it paused. Live-tested on 2027-01-01. Plan: `plans/done/shuffle-and-queue-on-a-mirrored-track.md`.
 - **Shuffle on a page shuffles the device that plays the page.** With a phone active, the music started on the Mac and the phone got the shuffle. A command right after a play now goes where the play went.
 - **Adding a song to a playlist no longer fails after it worked.** Adding two in quick succession reported the first as failed, and adding it again put it there twice.
 - **A search submitted while another runs is no longer dropped.** The older one's page opened and put its text back into the field.
@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A library list no longer says No Results while it loads** or has failed to.
 - **A playlist's cover made from its songs is tried again** if it could not be loaded, and a removed cover goes at once.
 - **The mini player asks for Soloist too** when it is not set up, and leaving it with Settings in front restores the main window, not Settings.
-- **Soloist no longer starts after a logout or a quit** that came while it was still being downloaded. When it keeps stopping, the message stays, and a renewed Soloist deletes the old build.
+- **Soloist no longer starts after a logout or a quit** that came while it was still being downloaded. Signing in again meanwhile starts it anew. When it keeps stopping, the message stays, and a renewed Soloist deletes the old build.
 - **A keychain that refuses a refreshed sign-in no longer signs out.**
 - **`spotifly` says when a sandbox keeps it from Spotifly.** An agent's sandbox without network access, such as Codex's, also forbids the connection to the app's socket file. The command took that for an app that does not run: it said so, or tried to start the app and gave up after up to 20 seconds. It now fails at once with the code `sandboxed` and says to run it outside the sandbox.
 - **Installing `spotifly` replaces nothing but its own link.** The line that Settings → Command Line copies for the terminal overwrote any file named `spotifly` in `/usr/local/bin`; it now stops with "File exists". To set the command up again there, delete the old link first. Choosing a folder replaced a link to a `spotifly` in any app; now it must be Spotifly's.
