@@ -109,6 +109,11 @@ public actor LibrespotSession {
             try await spircController!.initialize()
             setupSpircSubscriptions()
 
+            // The socket can die while the device registers, which is no failure of its own, and
+            // `handleTransportLost` leaves a session still connecting alone.
+            guard await dealerConnection?.isConnected == true else {
+                throw LibrespotError.connectionFailed("Connection lost")
+            }
             updateState(.connected)
         } catch {
             updateState(.failed(error.localizedDescription))
