@@ -125,17 +125,14 @@ final class PlaybackViewModel {
     ///
     /// Read from the player model, not kept: a copy kept up by the window's `onChange`s went
     /// stale in the mini player, which has none, and showed one device's volume while moving
-    /// the other's. A drag shows its own value until the device reports a new volume.
+    /// the other's. A drag shows its own value until the device reports that, or 2 s later.
     var sliderVolume: Double {
         guard let deviceId = player.activeDeviceId else { return 0 }
-        let reported = player.activeDevice?.volumePercent
-        if let dragged = draggedVolume, dragged.deviceId == deviceId,
-           dragged.reportedPercent == reported
-        {
+        if let dragged = draggedVolume, dragged.deviceId == deviceId {
             return dragged.volume
         }
         // Unknown only while the device list has not caught up with the active id.
-        return reported.map { Double($0) / 100 } ?? 0
+        return player.activeDevice?.volumePercent.map { Double($0) / 100 } ?? 0
     }
 
     /// Whether the slider moves nothing: no device is active, or the active one refuses volume
@@ -151,13 +148,17 @@ final class PlaybackViewModel {
         volumeSubject.send(newVolume)
     }
 
-    /// Shows a volume on its way to the device, until the device reports one.
+    /// Shows a volume on its way to the device, until the device reports it. Its reports of the
+    /// volumes before, sent a moment earlier in the same drag, do not end it, or the slider jumps
+    /// back and a quick second ⌘↑ steps from the old volume. After 2 s the device's own counts.
     private func showVolume(_ volume: Double, of deviceId: String) {
-        draggedVolume = DraggedVolume(
-            deviceId: deviceId,
-            volume: volume,
-            reportedPercent: player.activeDevice?.volumePercent,
-        )
+        draggedVolume = DraggedVolume(deviceId: deviceId, volume: volume)
+        draggedVolumeExpiry?.cancel()
+        draggedVolumeExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.draggedVolume = nil
+        }
     }
 
     /// Moves what the slider shows by `delta`, held to 0–1, as ⌘↑ and ⌘↓ do. A step at either
@@ -172,11 +173,14 @@ final class PlaybackViewModel {
     private struct DraggedVolume {
         let deviceId: String
         let volume: Double
-        /// What the device reported when the drag moved; a report since replaces the drag.
-        let reportedPercent: Int?
+
+        var percent: Int {
+            Int((volume * 100).rounded())
+        }
     }
 
     private var draggedVolume: DraggedVolume?
+    private var draggedVolumeExpiry: Task<Void, Never>?
 
     var isShuffleEnabled: Bool {
         shown?.shuffle ?? false
@@ -1115,7 +1119,7 @@ final class PlaybackViewModel {
             for await reported in Observations({ player.activeDevice?.volumePercent }) {
                 // For good, or the drag would show again once the device is back at the volume
                 // it had before.
-                guard let self, let dragged = draggedVolume, dragged.reportedPercent != reported else { continue }
+                guard let self, let dragged = draggedVolume, dragged.percent == reported else { continue }
                 draggedVolume = nil
             }
         }
