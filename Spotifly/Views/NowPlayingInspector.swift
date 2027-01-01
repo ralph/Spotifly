@@ -23,6 +23,7 @@ struct NowPlayingInspector: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("inspector.title")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
 
@@ -85,6 +86,7 @@ struct NowPlayingInspector: View {
             HStack {
                 Text("inspector.up_next")
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text(localizedNumberString("metadata.tracks", player.queueEntries.nextTracks.count))
                     .font(.subheadline)

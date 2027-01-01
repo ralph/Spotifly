@@ -20,8 +20,14 @@ struct TrackTableRow: Identifiable {
     var itemUid: String?
     /// Greyed: in the queue, a row already played or one the player could not name.
     var isDimmed = false
-    /// A short tag after the title: in the queue, where the row came from (Q, C, A).
-    var tag: String?
+    /// A short tag after the title: in the queue, where the row came from (Q, C, A), and that in
+    /// words, for its tooltip and VoiceOver.
+    struct Tag {
+        let letter: String
+        let name: LocalizedStringKey
+    }
+
+    var tag: Tag?
 
     var album: String {
         track.albumName ?? ""
@@ -318,6 +324,7 @@ private struct NumberCell: View {
                 Image(systemName: "waveform")
                     .foregroundStyle(backgroundProminence.playingStyle)
                     .symbolEffect(.variableColor.iterative, isActive: playbackViewModel.isPlaying)
+                    .accessibilityLabel("inspector.title")
             } else {
                 Text(row.number, format: .number)
                     .foregroundStyle(.secondary)
@@ -363,18 +370,20 @@ private struct TitleCell: View {
             .lineLimit(1)
 
             if let tag = row.tag {
-                Text(verbatim: tag)
+                Text(verbatim: tag.letter)
                     .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2)
                     .background(.quaternary, in: .rect(cornerRadius: 3))
+                    .named(tag.name)
             }
         }
         .padding(.vertical, 4)
         .opacity(track.isPlayable && !row.isDimmed ? 1 : 0.5)
         .help(ifAny: track.unplayableMessage)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: track.unplayableMessage ?? ""))
         .accessibilityAction(named: Text("action.play"), play)
     }
 }

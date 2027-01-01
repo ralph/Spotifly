@@ -40,6 +40,7 @@ struct DetailHeader<Art: View, Metadata: View, Actions: View>: View {
                 Text(title)
                     .font(.system(size: isNarrow ? 24 : 30, weight: .bold))
                     .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.top, 2)
                     .padding(.bottom, 4)
                 if let description, !description.isEmpty {

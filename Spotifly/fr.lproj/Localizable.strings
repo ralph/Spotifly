@@ -40,6 +40,7 @@
 "search.recent" = "Recherches récentes";
 "search.recent_footer" = "Conservées sur ce Mac uniquement.";
 "search.remove_recent" = "Supprimer";
+"search.remove_recent %@" = "Supprimer « %@ »";
 "search.clear_recent" = "Effacer l'historique";
 "search.no_recent" = "Aucune recherche récente";
 "search.no_recent_description" = "Recherchez des titres, artistes, albums et playlists.";
@@ -158,6 +159,9 @@
 "queue.context_name %@" = "« %@ »";
 "queue.playing_on" = "Lecture sur";
 "queue.scroll_to_current" = "Aller au titre en cours";
+"queue.tag.queued" = "Ajouté à la file d'attente";
+"queue.tag.context" = "Depuis la lecture en cours";
+"queue.tag.autoplay" = "Suggéré par Spotify";
 "queue.upcoming %lld" = "%lld à venir";
 
 /* Startpage */

@@ -289,7 +289,8 @@ struct NowPlayingBarView: View {
         }
         .toggleStyle(.button)
         .disabled(!hasPlayback || !playbackViewModel.canShuffle)
-        .accessibilityLabel(shuffleName)
+        // The toggle says on or off itself.
+        .accessibilityLabel("detail.shuffle")
         // Greyed out, it says why; a radio cannot be shuffled.
         .help(playbackViewModel.canShuffle ? shuffleName : "shuffle.unavailable")
     }

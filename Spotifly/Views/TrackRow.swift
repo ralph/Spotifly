@@ -53,6 +53,7 @@ struct TrackRow: View {
                 if isCurrentTrack {
                     Image(systemName: "waveform")
                         .foregroundStyle(.tint)
+                        .accessibilityLabel("inspector.title")
                 } else if let index {
                     Text(verbatim: "\(index + 1)")
                         .foregroundStyle(.secondary)
