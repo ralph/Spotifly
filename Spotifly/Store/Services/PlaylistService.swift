@@ -351,6 +351,8 @@ final class PlaylistService {
             if details.hasCover {
                 store.updatePlaylistDetails(id: playlistId, images: ImageSet(rootlistPictures: details.attributes?.pictureSize))
             } else {
+                // None, until there is a mosaic: a playlist without songs gets none.
+                store.updatePlaylistDetails(id: playlistId, images: ImageSet(variants: []))
                 makeMosaics(for: [(playlistId, details)])
             }
         } catch {
