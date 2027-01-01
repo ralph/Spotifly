@@ -400,8 +400,10 @@ final class PlaylistService {
             store.addTrackToPlaylist(trackId, playlistId: playlistId)
         }
 
-        // A failed reload marks the contents stale on its own — see `reloadPlaylistTracks`.
-        try await reloadPlaylistTracks(playlistId: playlistId)
+        // The tracks are in the playlist either way, so a reload that fails, or that the next add
+        // supersedes, is no failure to add: reported as one, it had people add a song twice. A
+        // failed reload marks the contents stale on its own (`reloadPlaylistTracks`).
+        try? await reloadPlaylistTracks(playlistId: playlistId)
     }
 
     /// Remove **occurrences** from a playlist, named by uid.
